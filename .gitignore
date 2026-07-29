@@ -1,0 +1,35 @@
+# Secrets
+.env
+.env.local
+*.pem
+cookies.txt
+
+# Data & media
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+.next/
+out/
+npm-debug.log*
+.pnpm-debug.log*
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
