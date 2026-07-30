@@ -320,26 +320,4 @@ async def test_bulk_export_with_no_matches_is_a_404(client) -> None:
     assert response.status_code == 404
 
 
-# --- auth --------------------------------------------------------------------
-
-
-async def test_api_key_is_enforced_when_configured(database, fake_media, monkeypatch) -> None:
-    from httpx import ASGITransport, AsyncClient
-
-    from app.config import get_settings
-
-    get_settings.cache_clear()
-    monkeypatch.setenv("API_KEYS", "secret-key,other-key")
-    get_settings.cache_clear()
-
-    from app.main import create_app
-
-    async with AsyncClient(
-        transport=ASGITransport(app=create_app()), base_url="http://test"
-    ) as http:
-        assert (await http.get("/api/health")).status_code == 401
-        assert (await http.get("/api/health", headers={"X-API-Key": "wrong"})).status_code == 401
-        ok = await http.get("/api/health", headers={"X-API-Key": "other-key"})
-        assert ok.status_code == 200
-
-    get_settings.cache_clear()
+# Authentication has its own suite — see tests/test_auth.py.

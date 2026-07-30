@@ -7,6 +7,9 @@ services:
       # Container-internal paths override whatever .env says about local dirs.
       DATABASE_URL: sqlite+aiosqlite:////data/app.db
       WORK_DIR: /data/work
+      # Whisper models land here so they survive a container rebuild instead of
+      # being re-downloaded (~150 MB for `base`).
+      HF_HOME: /data/models
       CORS_ORIGINS: http://localhost:3000
     volumes:
       - api-data:/data
@@ -18,14 +21,16 @@ services:
     build:
       context: ./frontend
       args:
-        # Baked in at build time — this is the URL the *browser* uses, so it is
-        # the host-visible address, not the compose service name.
-        NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+        # Baked in at build time — the URL the *browser* uses, so it is the
+        # host-visible address, not the compose service name.
+        VITE_API_BASE_URL: http://localhost:8000
     depends_on:
       - api
     ports:
-      - "3000:3000"
+      - "3000:80"
     restart: unless-stopped
 
 volumes:
   api-data:
+# For production, swap SQLite for Postgres by adding a `db` service and setting
+# DATABASE_URL=postgresql+asyncpg://... — no application code changes needed.

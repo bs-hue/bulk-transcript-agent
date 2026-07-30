@@ -23,8 +23,11 @@ os.environ.update(
         "TRANSCRIPTION_PROVIDER": "stub",
         "WORKER_ENABLED": "false",
         "WORK_DIR": str(_TMP / "work"),
-        "API_KEYS": "",
         "MAX_URLS_PER_REQUEST": "10",
+        "JWT_SECRET": "test-secret-not-used-outside-the-test-suite",
+        "ENVIRONMENT": "development",
+        "BOOTSTRAP_ADMIN_EMAIL": "",
+        "BOOTSTRAP_ADMIN_PASSWORD": "",
     }
 )
 
@@ -116,15 +119,79 @@ def fake_media() -> AsyncIterator[FakeMediaBackend]:
 
 
 @pytest.fixture
-async def client(database, fake_media) -> AsyncIterator[AsyncClient]:
-    """An HTTP client bound to the app, with lifespan bypassed.
+async def client_factory(database, fake_media) -> AsyncIterator:
+    """Builds independent HTTP clients against one app instance.
 
-    The `database` fixture already built the schema; running lifespan again would
-    also start workers, which these tests drive explicitly instead.
+    A factory rather than a plain fixture because signed-in and anonymous
+    clients must not share a headers dict — otherwise signing one in silently
+    signs the other in too, and a test that means to check authorisation
+    quietly checks nothing.
+
+    The `database` fixture already built the schema; running lifespan again
+    would also start workers, which these tests drive explicitly instead.
     """
     from app.main import create_app
 
     app = create_app()
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as http:
-        yield http
+    opened: list[AsyncClient] = []
+
+    def build() -> AsyncClient:
+        http = AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+        opened.append(http)
+        return http
+
+    yield build
+
+    for http in opened:
+        await http.aclose()
+
+
+@pytest.fixture
+async def anonymous_client(client_factory) -> AsyncClient:
+    """A client with no credentials, for checking that auth is enforced."""
+    return client_factory()
+
+
+async def _make_user(email: str, password: str, *, admin: bool) -> None:
+    from app.db.models import UserRole
+    from app.db.session import session_scope
+    from app.services.users import create_user
+
+    async with session_scope() as db:
+        await create_user(
+            db,
+            email=email,
+            password=password,
+            role=UserRole.ADMIN.value if admin else UserRole.MEMBER.value,
+        )
+
+
+@pytest.fixture
+async def member_credentials(database) -> tuple[str, str]:
+    await _make_user("writer@agency.test", "member-password", admin=False)
+    return "writer@agency.test", "member-password"
+
+
+@pytest.fixture
+async def admin_credentials(database) -> tuple[str, str]:
+    await _make_user("admin@agency.test", "admin-password", admin=True)
+    return "admin@agency.test", "admin-password"
+
+
+async def _sign_in(http: AsyncClient, email: str, password: str) -> AsyncClient:
+    response = await http.post("/api/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200, response.text
+    http.headers["Authorization"] = f"Bearer {response.json()['access_token']}"
+    return http
+
+
+@pytest.fixture
+async def client(client_factory, member_credentials) -> AsyncClient:
+    """A client signed in as an ordinary team member. Most tests want this."""
+    return await _sign_in(client_factory(), *member_credentials)
+
+
+@pytest.fixture
+async def admin_client(client_factory, admin_credentials) -> AsyncClient:
+    """A separate client signed in as an admin."""
+    return await _sign_in(client_factory(), *admin_credentials)

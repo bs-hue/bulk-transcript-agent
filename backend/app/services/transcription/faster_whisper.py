@@ -1,7 +1,11 @@
-"""Local transcription via faster-whisper.
+"""Local transcription via faster-whisper — the Version 1 default.
 
-For teams that would rather not send client research to a third party, or that
-process enough volume for API cost to matter. No size cap — it streams from disk.
+Free, open source (MIT), and entirely local: no API key, no per-minute cost, and
+no client research leaving the building. No size cap either, since it streams
+from disk rather than uploading.
+
+The trade-off is hardware: transcription speed depends on the machine, and the
+model is downloaded once on first use (~150 MB for ``base``).
 """
 
 from __future__ import annotations
@@ -53,8 +57,7 @@ class FasterWhisperProvider(TranscriptionProvider):
             import faster_whisper  # noqa: F401
         except ImportError as exc:
             raise ConfigurationError(
-                "TRANSCRIPTION_PROVIDER=faster_whisper requires the optional dependency. "
-                'Install it with: pip install "research-hub-backend[local-whisper]"'
+                "faster-whisper is not installed. Run: pip install faster-whisper"
             ) from exc
 
     def _transcribe_sync(self, audio_path: Path, language: str | None) -> TranscriptionResult:

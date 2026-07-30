@@ -22,12 +22,15 @@ venv/
 .coverage
 htmlcov/
 
-# Node
+# Node / Vite
 node_modules/
-.next/
-out/
+dist/
+dist-ssr/
+*.local
 npm-debug.log*
 .pnpm-debug.log*
+tsconfig.tsbuildinfo
+*.tsbuildinfo
 
 # Editors / OS
 .DS_Store

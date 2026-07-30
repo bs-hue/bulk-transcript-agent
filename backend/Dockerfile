@@ -22,7 +22,10 @@ RUN mkdir -p /data/work && useradd --create-home --uid 10001 appuser \
 USER appuser
 
 ENV DATABASE_URL=sqlite+aiosqlite:////data/app.db \
-    WORK_DIR=/data/work
+    WORK_DIR=/data/work \
+    # Whisper model cache. On the mounted volume so the ~150 MB download
+    # survives a rebuild instead of happening again on every deploy.
+    HF_HOME=/data/models
 
 EXPOSE 8000
 

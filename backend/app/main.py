@@ -15,8 +15,10 @@ from app.api.routes.meta import VERSION
 from app.config import get_settings
 from app.core.errors import AppError
 from app.core.logging import configure_logging
+from app.core.security import check_secret
 from app.db.session import dispose_db, init_db
 from app.services.transcription import get_transcription_provider
+from app.services.users import bootstrap_admin
 from app.workers.runner import WorkerPool
 
 logger = logging.getLogger(__name__)
@@ -26,7 +28,13 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     configure_logging(settings.log_level)
+
+    # Refuse to start in production with the shipped JWT signing key — an
+    # unchanged secret lets anyone mint a token for themselves.
+    check_secret(settings)
+
     await init_db(settings)
+    await bootstrap_admin(settings)
 
     # Surface misconfiguration at startup rather than after a user has waited
     # through a download. Not fatal: the rest of the app (browsing, search,
@@ -71,6 +79,10 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        # Exports are fetched with an Authorization header rather than a plain
+        # link, so the browser reads the filename from this header — and a
+        # cross-origin response hides it unless it is explicitly exposed.
+        expose_headers=["Content-Disposition"],
     )
 
     @app.exception_handler(AppError)

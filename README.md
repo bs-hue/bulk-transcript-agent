@@ -9,6 +9,11 @@ gathering.
 > The architecture is deliberately modular so V2 (AI analysis of transcripts) and
 > V3 (cross-creator research, generation) plug in without rewriting V1.
 
+**Runs on free, open-source software end to end.** No paid API, no licence fee,
+no SaaS subscription. Transcription runs locally. The only cost is the server.
+Every dependency is justified against alternatives in
+[`docs/TECH-STACK.md`](docs/TECH-STACK.md).
+
 ---
 
 ## What Version 1 does
@@ -21,10 +26,28 @@ gathering.
 | 4 | Check the video against configured system limits |
 | 5 | Download the video |
 | 6 | Extract audio |
-| 7 | Generate accurate transcripts (segment-level, with timestamps) |
+| 7 | Generate accurate transcripts locally (segment-level, with timestamps) |
 | 8 | Store transcripts in the database |
 | 9 | Search across every previous transcript |
 | 10 | Export to TXT, DOCX, Markdown, XLSX, JSON, SRT, VTT (single or bulk ZIP) |
+
+Plus sign-in with JWT, and admin-managed team accounts.
+
+---
+
+## Stack
+
+| Layer | Choice |
+|---|---|
+| Backend | Python 3.11 · FastAPI · SQLAlchemy |
+| Frontend | React · TypeScript · Vite · Tailwind CSS · shadcn/ui |
+| Database | SQLite (development) → PostgreSQL (production) |
+| Downloading | yt-dlp |
+| Audio | FFmpeg |
+| Speech-to-text | faster-whisper — **local and free** |
+| Auth | JWT (PyJWT + bcrypt) |
+| Storage | Local filesystem |
+| Deployment | Docker · Docker Compose · Linux VPS |
 
 ---
 
@@ -32,14 +55,15 @@ gathering.
 
 > **Setting this up for the first time, or not a developer?** Start with
 > [`docs/SETUP.md`](docs/SETUP.md) — a step-by-step guide in plain language,
-> including where to get the transcription key and what to do when something
-> breaks. The rest of this section is the short version for developers.
+> including what to do when something breaks. The rest of this section is the
+> short version for developers.
 
 ### With Docker (recommended)
 
 ```bash
 cp .env.example .env
-# set TRANSCRIPTION_PROVIDER + the matching API key (see "Transcription" below)
+# Set BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD to create the first
+# account, and JWT_SECRET if this is not a throwaway environment.
 docker compose up --build
 ```
 
@@ -56,55 +80,70 @@ cd backend
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 cp ../.env.example ../.env
+python -m app.cli create-user --email you@agency.com --admin   # first account
 uvicorn app.main:app --reload --port 8000
 
 # Frontend (second terminal)
 cd frontend
 npm install
-npm run dev
+npm run dev          # http://localhost:5173
 ```
 
 ---
 
 ## Transcription
 
-Transcription is a pluggable provider. Pick one with `TRANSCRIPTION_PROVIDER`:
+Local by default — free, offline, and nothing leaves your network.
 
-| Provider | Value | Notes |
+| Provider | `TRANSCRIPTION_PROVIDER` | Notes |
 |---|---|---|
-| OpenAI Whisper API | `openai` | Highest accuracy / lowest ops burden. Needs `OPENAI_API_KEY`. Audio >24 MB is auto-chunked with ffmpeg and stitched back with correct timestamps. |
-| Local faster-whisper | `faster_whisper` | No API cost, runs offline. Needs `pip install "faster-whisper"`. Set `FASTER_WHISPER_MODEL` (default `base`). |
-| Stub | `stub` | Deterministic fake output. For tests and UI development only. |
+| **faster-whisper** (default) | `faster_whisper` | Free, local, no API key. Set `FASTER_WHISPER_MODEL` (`tiny`/`base`/`small`/`medium`/`large-v3`). Bigger is more accurate and slower. |
+| OpenAI Whisper API | `openai` | Paid fallback if local proves too slow on your hardware. Needs `OPENAI_API_KEY`. Audio over 24 MB is auto-chunked and stitched back with correct timestamps. |
+| Stub | `stub` | Deterministic fake output, for tests and UI work. |
 
-Adding a provider is one file — see [`ARCHITECTURE.md`](ARCHITECTURE.md#adding-a-transcription-provider).
+Adding a provider is one file — see
+[`ARCHITECTURE.md`](ARCHITECTURE.md#adding-a-transcription-provider).
+
+---
+
+## Managing accounts
+
+```bash
+python -m app.cli create-user --email you@agency.com --admin
+python -m app.cli list-users
+python -m app.cli reset-password --email you@agency.com
+```
+
+Omit `--password` to be prompted, so it never lands in shell history. Admins can
+also manage the team from the **Team** page in the UI.
 
 ---
 
 ## Configuration
 
-Everything is environment-driven; see [`.env.example`](.env.example) for the full,
-commented list. The settings people actually change:
+Environment-driven; see [`.env.example`](.env.example) for the commented list.
+The settings people actually change:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATABASE_URL` | `sqlite+aiosqlite:///./data/app.db` | Swap for `postgresql+asyncpg://...` in production |
-| `TRANSCRIPTION_PROVIDER` | `openai` | See table above |
+| `JWT_SECRET` | *(insecure default)* | **Required in production** — the app refuses to start otherwise |
+| `TRANSCRIPTION_PROVIDER` | `faster_whisper` | See above |
+| `FASTER_WHISPER_MODEL` | `base` | Accuracy vs speed |
+| `DATABASE_URL` | SQLite file | Swap for `postgresql+asyncpg://…` in production |
 | `MAX_VIDEO_DURATION_SECONDS` | `7200` | Reject longer videos at the limits stage |
-| `MAX_VIDEO_FILESIZE_BYTES` | `2147483648` | Reject bigger videos (2 GB) |
 | `WORKER_CONCURRENCY` | `2` | Videos processed in parallel |
-| `API_KEYS` | *(empty)* | If set, every `/api` call needs `X-API-Key` |
 
 ---
 
 ## Project layout
 
 ```
-backend/     FastAPI service — pipeline, storage, search, exports
-frontend/    Next.js UI — submit, review, search, export
-docs/        SETUP.md (non-technical install guide), API.md, COOKIES.md
+backend/     FastAPI service — pipeline, storage, search, exports, auth
+frontend/    React + Vite UI — submit, review, search, export, team
+docs/        SETUP.md · TECH-STACK.md · API.md · COOKIES.md
 ```
 
-Full design rationale and the V2/V3 extension points live in
+Design rationale and V2/V3 extension points:
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ---
@@ -112,9 +151,10 @@ Full design rationale and the V2/V3 extension points live in
 ## Tests
 
 ```bash
-cd backend && pytest
+cd backend && pytest        # 136 tests
+cd frontend && npm run build && npm run lint
 ```
 
-The suite covers URL validation, limits, the export formats, search, and the full
-pipeline (using the `stub` transcription provider and a fake media backend), so it
-runs without network access, ffmpeg, or API keys.
+The backend suite covers URL validation, limits, exports, search, authentication
+and the full pipeline — using the `stub` transcription provider and a fake media
+backend, so it runs without network access, ffmpeg, or API keys.

@@ -102,5 +102,14 @@ class ExportFormatError(AppError):
 
 
 class AuthError(AppError):
+    """Not signed in, or the credentials are wrong."""
+
     code = "unauthorized"
     status_code = 401
+
+
+class ForbiddenError(AppError):
+    """Signed in, but not allowed to do this."""
+
+    code = "forbidden"
+    status_code = 403

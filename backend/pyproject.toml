@@ -20,11 +20,16 @@ dependencies = [
     "yt-dlp>=2024.11.4",
     "python-docx>=1.1.2",
     "openpyxl>=3.1.5",
+    # Auth
+    "pyjwt>=2.9",
+    "bcrypt>=4.2",
+    # Speech-to-text. Local and free — the Version 1 default, so it is a core
+    # dependency rather than an extra.
+    "faster-whisper>=1.0.3",
 ]
 
 [project.optional-dependencies]
 postgres = ["asyncpg>=0.30"]
-local-whisper = ["faster-whisper>=1.0.3"]
 dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",

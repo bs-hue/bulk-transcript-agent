@@ -1,26 +1,20 @@
-FROM node:20-slim AS deps
+FROM node:20-slim AS builder
 WORKDIR /app
+
 COPY package.json package-lock.json* ./
 RUN npm ci
 
-FROM node:20-slim AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# NEXT_PUBLIC_* values are inlined at build time, so the API URL has to be
-# known here rather than at container start.
-ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
-ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+# VITE_* values are inlined at build time, so the API URL has to be known here
+# rather than at container start. This is the URL the *browser* uses.
+ARG VITE_API_BASE_URL=http://localhost:8000
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 RUN npm run build
 
-FROM node:20-slim AS runner
-WORKDIR /app
-ENV NODE_ENV=production
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
+# Vite emits plain static files, so the runtime image is just a web server —
+# a few MB rather than a Node process.
+FROM nginx:1.27-alpine AS runner
+COPY --from=builder /app/dist /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-USER node
-EXPOSE 3000
-CMD ["npm", "run", "start"]
+EXPOSE 80

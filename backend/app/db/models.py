@@ -18,6 +18,7 @@ import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy import (
+    Boolean,
     DateTime,
     Float,
     ForeignKey,
@@ -68,6 +69,39 @@ class JobStage(enum.StrEnum):
     TRANSCRIBING = "transcribing"
     STORING = "storing"
     DONE = "done"
+
+
+class UserRole(enum.StrEnum):
+    ADMIN = "admin"
+    MEMBER = "member"
+
+
+class User(Base):
+    """A person who can sign in.
+
+    Small on purpose: an internal agency tool needs "who are you" and "may you
+    manage other accounts", not a permissions matrix. Roles can grow into one
+    later without moving any data.
+    """
+
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_new_id)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    full_name: Mapped[str | None] = mapped_column(String(255), default=None)
+    # bcrypt hash. The plaintext password is never stored or logged.
+    hashed_password: Mapped[str] = mapped_column(String(128))
+    role: Mapped[str] = mapped_column(String(16), default=UserRole.MEMBER.value)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    last_login_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role == UserRole.ADMIN.value
 
 
 class Video(Base):

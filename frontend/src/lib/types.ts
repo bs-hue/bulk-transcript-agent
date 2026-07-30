@@ -1,0 +1,187 @@
+/** Mirrors backend/app/schemas.py. Hand-written and small — one file to update
+ *  when the contract changes, and no code-generation step in the build. */
+
+export interface User {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: "admin" | "member";
+  is_active: boolean;
+  created_at: string;
+  last_login_at: string | null;
+}
+
+export interface TokenResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  user: User;
+}
+
+export interface Platform {
+  name: string;
+  display_name: string;
+}
+
+export interface ExportFormat {
+  format: string;
+  display_name: string;
+  extension: string;
+  content_type: string;
+  requires_segments: boolean;
+}
+
+export interface Meta {
+  app_name: string;
+  version: string;
+  platforms: Platform[];
+  export_formats: ExportFormat[];
+  limits: {
+    max_video_duration_seconds: number;
+    max_video_filesize_bytes: number;
+    max_urls_per_request: number;
+  };
+  transcription_provider: string;
+  transcription_ready: boolean;
+  transcription_error: string | null;
+}
+
+export interface Preview {
+  url: string;
+  valid: boolean;
+  platform: string | null;
+  platform_display_name: string | null;
+  canonical_url: string | null;
+  title: string | null;
+  author: string | null;
+  thumbnail_url: string | null;
+  duration_seconds: number | null;
+  estimated_size_bytes: number | null;
+  within_limits: boolean;
+  limit_reasons: string[];
+  warnings: string[];
+  already_transcribed: boolean;
+  error_code: string | null;
+  error_message: string | null;
+}
+
+export interface SubmissionOutcome {
+  url: string;
+  accepted: boolean;
+  job_id: string | null;
+  video_id: string | null;
+  platform: string | null;
+  canonical_url: string | null;
+  duplicate_of_existing_video: boolean;
+  error_code: string | null;
+  error_message: string | null;
+}
+
+export interface Submission {
+  batch_id: string;
+  accepted_count: number;
+  rejected_count: number;
+  results: SubmissionOutcome[];
+}
+
+export interface VideoSummary {
+  id: string;
+  platform: string;
+  title: string | null;
+  author: string | null;
+  thumbnail_url: string | null;
+  duration_seconds: number | null;
+  canonical_url: string;
+  source_url: string;
+  published_at: string | null;
+  created_at: string;
+}
+
+export interface Segment {
+  index: number;
+  start: number;
+  end: number;
+  text: string;
+  speaker: string | null;
+}
+
+export interface TranscriptDetail {
+  id: string;
+  video_id: string;
+  language: string | null;
+  provider: string;
+  model: string | null;
+  word_count: number;
+  duration_seconds: number | null;
+  created_at: string;
+  text: string;
+  segments: Segment[];
+  video?: VideoSummary | null;
+}
+
+export type JobStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
+
+export interface Job {
+  id: string;
+  video_id: string;
+  batch_id: string | null;
+  status: JobStatus;
+  stage: string;
+  progress: number;
+  attempts: number;
+  error_code: string | null;
+  error_message: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  video?: VideoSummary | null;
+  transcript_id?: string | null;
+}
+
+export interface BatchStatus {
+  batch_id: string;
+  total: number;
+  queued: number;
+  running: number;
+  completed: number;
+  failed: number;
+  cancelled: number;
+  jobs: Job[];
+}
+
+export interface VideoDetail extends VideoSummary {
+  description: string | null;
+  author_url: string | null;
+  estimated_size_bytes: number | null;
+  view_count: number | null;
+  like_count: number | null;
+  transcript: TranscriptDetail | null;
+  transcript_count: number;
+  latest_job: Job | null;
+}
+
+export interface Paged<T> {
+  total: number;
+  limit: number;
+  offset: number;
+  items: T[];
+}
+
+export interface SearchHit {
+  transcript_id: string;
+  video_id: string;
+  snippet: string;
+  rank: number;
+  title: string | null;
+  author: string | null;
+  platform: string | null;
+  thumbnail_url: string | null;
+  canonical_url: string | null;
+  duration_seconds: number | null;
+  word_count: number;
+  created_at: string | null;
+}
+
+export interface SearchResponse extends Paged<SearchHit> {
+  query: string;
+}

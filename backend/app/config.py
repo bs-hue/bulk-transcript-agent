@@ -34,21 +34,33 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./data/app.db"
 
     # --- API ---
-    # NoDecode stops pydantic-settings treating these as JSON in the environment,
-    # so operators can write the obvious `API_KEYS=a,b` instead of a JSON array.
-    api_keys: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    # NoDecode stops pydantic-settings treating this as JSON in the environment,
+    # so operators can write the obvious `CORS_ORIGINS=a,b` instead of a JSON array.
     cors_origins: Annotated[list[str], NoDecode] = Field(
-        default_factory=lambda: ["http://localhost:3000"]
+        default_factory=lambda: ["http://localhost:5173"]
     )
 
+    # --- Authentication (JWT) ---
+    # The default secret is refused outside development: an unchanged signing key
+    # means anyone can mint a valid token for themselves.
+    jwt_secret: str = "change-me-in-production"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 720  # 12 hours — one working day
+    # Creates the first admin at startup when the user table is empty, so a fresh
+    # deployment is usable without a shell.
+    bootstrap_admin_email: str | None = None
+    bootstrap_admin_password: str | None = None
+
     # --- Transcription ---
-    transcription_provider: str = "openai"
+    # Local faster-whisper by default: Version 1 runs with no paid API at all.
+    transcription_provider: str = "faster_whisper"
     transcription_language: str | None = None
-    openai_api_key: str | None = None
-    openai_transcription_model: str = "whisper-1"
     faster_whisper_model: str = "base"
     faster_whisper_device: str = "auto"
     faster_whisper_compute_type: str = "default"
+    # Optional paid fallback, off unless explicitly selected.
+    openai_api_key: str | None = None
+    openai_transcription_model: str = "whisper-1"
 
     # --- Limits ---
     max_video_duration_seconds: int = 7200
@@ -68,7 +80,7 @@ class Settings(BaseSettings):
     worker_poll_interval_seconds: float = 2.0
     job_max_attempts: int = 3
 
-    @field_validator("api_keys", "cors_origins", mode="before")
+    @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_csv(cls, value: object) -> object:
         """Accept both a comma-separated string and a real list."""
@@ -83,7 +95,12 @@ class Settings(BaseSettings):
             return None
         return value
 
-    @field_validator("transcription_language", mode="before")
+    @field_validator(
+        "transcription_language",
+        "bootstrap_admin_email",
+        "bootstrap_admin_password",
+        mode="before",
+    )
     @classmethod
     def _empty_str_is_none(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
@@ -93,10 +110,6 @@ class Settings(BaseSettings):
     @property
     def is_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")
-
-    @property
-    def auth_enabled(self) -> bool:
-        return bool(self.api_keys)
 
     def resolved_work_dir(self) -> Path:
         """Absolute work directory, created on demand."""

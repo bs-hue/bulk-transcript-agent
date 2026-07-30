@@ -1,7 +1,10 @@
 # Architecture
 
 Optimising, in order, for: **simplicity → maintainability → scalability →
-extensibility → developer experience → performance → security.**
+extensibility → developer experience → performance → security** — and, across all
+of them, **free and open source first**. Every dependency choice is argued in
+[`docs/TECH-STACK.md`](docs/TECH-STACK.md); this document is about how the pieces
+fit together.
 
 Version 1 does one thing well: turn a pasted URL into stored, searchable,
 exportable research. Every boundary below exists because a later version needs to
@@ -13,9 +16,9 @@ extend across it — not because it looked tidy.
 
 ```
 ┌────────────┐    HTTP     ┌─────────────────────────────────────────┐
-│  Next.js   │ ──────────▶ │              FastAPI                    │
-│  frontend  │ ◀────────── │  api/  ·  services/  ·  db/  ·  workers/ │
-└────────────┘             └──────────────┬──────────────────────────┘
+│  React     │  + JWT      │              FastAPI                    │
+│  (Vite)    │ ──────────▶ │  api/  ·  services/  ·  db/  ·  workers/ │
+└────────────┘ ◀────────── └──────────────┬──────────────────────────┘
                                           │ claims jobs
                                    ┌──────▼───────┐
                                    │  job queue   │  (a table, not a broker)
@@ -23,10 +26,12 @@ extend across it — not because it looked tidy.
                                           │
    ┌──────────────────────────────────────▼───────────────────────────────┐
    │  pipeline:  metadata → limits → download → audio → transcribe → store │
+   │             (transcription runs locally — no external service)        │
    └───────────────────────────────────────────────────────────────────────┘
 ```
 
-Two processes, one database, no broker. That is the whole of V1.
+Two processes, one database, no broker, no third-party service in the request
+path. That is the whole of V1.
 
 ---
 
@@ -81,7 +86,9 @@ volumes of third-party video.
 | `app/services/metadata.py` | `yt-dlp` probe → `VideoMetadata`. |
 | `app/services/limits.py` | Pure functions: metadata + settings → allow/reject verdict. |
 | `app/services/media.py` | Download + ffmpeg audio extraction + chunking. `MediaBackend` protocol so tests fake it. |
-| `app/services/transcription/` | `TranscriptionProvider` registry: `openai`, `faster_whisper`, `stub`. |
+| `app/services/transcription/` | `TranscriptionProvider` registry: `faster_whisper` (default, local), `openai`, `stub`. |
+| `app/services/users.py` | Accounts: creation, lookup, credential checking. |
+| `app/core/security.py` | bcrypt password hashing and JWT issue/verify. |
 | `app/services/export/` | `Exporter` registry: txt, md, json, srt, vtt, docx, xlsx (+ bulk ZIP). |
 | `app/services/search.py` | `SearchBackend`: SQLite FTS5, portable `LIKE` fallback. |
 | `app/services/pipeline.py` | The stage machine. The only module that knows the *order* of things. |
@@ -182,12 +189,51 @@ name. The pipeline is unchanged.
 Subclass `Exporter` (`format`, `extension`, `content_type`, `render()`), register
 it. It appears in the API enum, the bulk ZIP, and the UI dropdown automatically.
 
-### V2 — AI analysis
+### V2 — AI analysis, behind an `LLMProvider`
 
-Add `app/services/analysis/` with an `Analyzer` registry, an `Analysis` model
-FK'd to `Transcript`, and one stage appended to the pipeline. Analysis reads
-stored transcripts, so it can also be run as a backfill over everything already
-collected — the reason transcripts are stored with segments and raw metadata.
+Add `app/services/analysis/` with an `Analysis` model FK'd to `Transcript` and
+one stage appended to the pipeline. Analysis reads *stored* transcripts, so it
+can also be run as a backfill over everything already collected — the reason
+transcripts are stored with segments and raw metadata.
+
+The model access itself goes behind the same registry pattern already used for
+transcription, so the choice of model is configuration rather than architecture:
+
+```python
+# app/services/llm/base.py
+@dataclass(frozen=True)
+class LLMResponse:
+    text: str
+    model: str
+    input_tokens: int | None = None
+    output_tokens: int | None = None     # so cost can be tracked per analysis
+
+class LLMProvider(ABC):
+    name: str
+
+    @abstractmethod
+    async def complete(
+        self,
+        prompt: str,
+        *,
+        system: str | None = None,
+        max_tokens: int = 2048,
+        schema: dict | None = None,      # structured output where supported
+    ) -> LLMResponse: ...
+
+    def validate_configuration(self) -> None:
+        """Raise ConfigurationError if this provider cannot run."""
+```
+
+Implementations register by name exactly as transcription providers do:
+`ollama` (free, local — the default, keeping V2 zero-cost if quality allows),
+then `claude`, `openai`, `gemini`, `deepseek`, `groq` as paid options selected by
+`LLM_PROVIDER`. Nothing above the provider knows or cares which is active.
+
+This is deliberately **not** built in V1: unused abstractions are complexity
+without a customer. The contract is specified here so V2 starts from a decision
+already made, and the registry pattern it will use is already working in three
+places (`platforms/`, `transcription/`, `export/`).
 
 ### V3 — research system
 
@@ -199,8 +245,17 @@ new routes; the V1 collection path is untouched.
 
 ## 8. Security
 
-- **Auth**: optional shared-key middleware (`API_KEYS`). Internal-network tool by
-  default; the hook exists for when it is exposed.
+- **Auth**: JWT bearer tokens. Passwords are bcrypt-hashed with a per-password
+  salt and never stored or logged in the clear. Auth is applied once, in
+  `app/api/router.py`, to everything except `/api/health` (the container probe
+  cannot sign in) and `/api/auth/login` — so a new router cannot accidentally
+  ship unprotected.
+- **Token revocation**: a JWT is valid until it expires, so tokens are short
+  (12 hours) *and* every request re-loads the account. Deactivating someone takes
+  effect on their next request even though their token is still technically
+  valid. `tests/test_auth.py` proves this.
+- **Signing key**: the app refuses to start outside development if `JWT_SECRET`
+  is still the shipped default or shorter than 32 characters.
 - **SSRF**: URLs must parse to a registered platform before any fetch. Arbitrary
   hosts are rejected at validation, not at download.
 - **Command injection**: `ffmpeg` and `yt-dlp` are invoked with argument *lists*,

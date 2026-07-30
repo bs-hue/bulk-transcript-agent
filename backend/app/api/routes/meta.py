@@ -17,12 +17,15 @@ from app.services.export import available_formats
 from app.services.transcription import get_transcription_provider
 from app.workers.queue import queue_depth
 
+#: Routes that must work without a token: the container healthcheck cannot log in.
+public_router = APIRouter(tags=["meta"])
+#: Everything else — mounted behind authentication by app/api/router.py.
 router = APIRouter(tags=["meta"])
 
 VERSION = "1.0.0"
 
 
-@router.get("/health", response_model=HealthResponse)
+@public_router.get("/health", response_model=HealthResponse)
 async def health(settings: AppSettings) -> HealthResponse:
     database_ok = await healthcheck()
     depth = await queue_depth() if database_ok else 0

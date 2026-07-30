@@ -7,7 +7,7 @@ place is easier than chasing it across eight files.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -24,6 +24,52 @@ class Page(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+# --- auth --------------------------------------------------------------------
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class UserResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    email: str
+    full_name: str | None = None
+    role: str
+    is_active: bool
+    created_at: datetime
+    last_login_at: datetime | None = None
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: UserResponse
+
+
+class UserCreateRequest(BaseModel):
+    email: str
+    password: Annotated[str, Field(min_length=8, max_length=72)]
+    full_name: str | None = None
+    role: Literal["admin", "member"] = "member"
+
+
+class UserUpdateRequest(BaseModel):
+    full_name: str | None = None
+    role: Literal["admin", "member"] | None = None
+    is_active: bool | None = None
+    password: Annotated[str, Field(min_length=8, max_length=72)] | None = None
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str
+    new_password: Annotated[str, Field(min_length=8, max_length=72)]
 
 
 # --- submission --------------------------------------------------------------

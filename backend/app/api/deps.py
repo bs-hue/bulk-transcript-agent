@@ -2,16 +2,22 @@
 
 from __future__ import annotations
 
-import secrets
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import Depends, Header
+from fastapi import Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
-from app.core.errors import AuthError
+from app.core.errors import AuthError, ForbiddenError
+from app.core.security import decode_access_token
+from app.db.models import User
 from app.db.session import get_session_factory
+
+# auto_error=False so a missing header raises our own AuthError shape rather than
+# FastAPI's, keeping every error response identical.
+_bearer = HTTPBearer(auto_error=False)
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:
@@ -29,24 +35,39 @@ async def get_db() -> AsyncIterator[AsyncSession]:
             raise
 
 
-async def require_api_key(
-    x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
-    settings: Annotated[Settings, Depends(get_settings)] = None,  # type: ignore[assignment]
-) -> None:
-    """Shared-key auth, active only when ``API_KEYS`` is configured.
-
-    The tool is internal-network-only by default; this is the hook for the day
-    it is exposed. Comparison is constant-time so a key cannot be recovered by
-    timing the response.
-    """
-    settings = settings or get_settings()
-    if not settings.auth_enabled:
-        return
-    if not x_api_key:
-        raise AuthError("Missing X-API-Key header.")
-    if not any(secrets.compare_digest(x_api_key, known) for known in settings.api_keys):
-        raise AuthError("Invalid API key.")
-
-
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
+
+
+async def get_current_user(
+    session: DbSession,
+    settings: AppSettings,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)] = None,
+) -> User:
+    """Resolve the signed-in user from the ``Authorization: Bearer …`` header."""
+    if credentials is None or not credentials.credentials:
+        raise AuthError("Sign in to use this endpoint.")
+
+    claims = decode_access_token(credentials.credentials, settings)
+    user_id = claims.get("sub")
+    if not user_id:
+        raise AuthError("Invalid authentication token.")
+
+    user = await session.get(User, user_id)
+    # A token stays valid until it expires, so re-check the account each request:
+    # deleting or deactivating someone takes effect immediately.
+    if user is None or not user.is_active:
+        raise AuthError("This account is no longer active.")
+    return user
+
+
+CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+async def require_admin(user: CurrentUser) -> User:
+    if not user.is_admin:
+        raise ForbiddenError("This action requires an administrator account.")
+    return user
+
+
+AdminUser = Annotated[User, Depends(require_admin)]

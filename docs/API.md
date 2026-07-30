@@ -3,8 +3,16 @@
 Interactive docs (generated from the code, always current):
 **http://localhost:8000/docs**
 
-All routes are under `/api`. If `API_KEYS` is set, every request needs an
-`X-API-Key` header.
+All routes are under `/api` and require a bearer token, except `/api/health` and
+`/api/auth/login`.
+
+```bash
+TOKEN=$(curl -s localhost:8000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"you@agency.com","password":"…"}' | jq -r .access_token)
+
+curl localhost:8000/api/videos -H "Authorization: Bearer $TOKEN"
+```
 
 Errors share one shape:
 
@@ -14,11 +22,32 @@ Errors share one shape:
 
 ---
 
+## Authentication
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/auth/login` | Exchange email + password for a token — **public** |
+| `GET` | `/api/auth/me` | The signed-in user |
+| `POST` | `/api/auth/me/password` | Change your own password (needs the current one) |
+| `GET` | `/api/auth/users` | List accounts — **admin** |
+| `POST` | `/api/auth/users` | Create an account — **admin** |
+| `PATCH` | `/api/auth/users/{id}` | Change name, role, active state, password — **admin** |
+| `DELETE` | `/api/auth/users/{id}` | Remove an account — **admin** |
+
+Tokens last `ACCESS_TOKEN_EXPIRE_MINUTES` (12 hours by default) and cannot be
+revoked before then — but every request re-checks the account, so deactivating
+someone takes effect immediately.
+
+Login returns the same message for an unknown email and a wrong password, so the
+endpoint cannot be used to discover which addresses have accounts.
+
+---
+
 ## Discovery
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/health` | Liveness, database state, queue depth |
+| `GET` | `/api/health` | Liveness, database state, queue depth — **public** |
 | `GET` | `/api/meta` | Platforms, export formats, limits, transcription readiness |
 
 `/api/meta` is what the UI reads instead of hardcoding anything — add an export
