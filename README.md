@@ -30,6 +30,11 @@ gathering.
 
 ## Quick start
 
+> **Setting this up for the first time, or not a developer?** Start with
+> [`docs/SETUP.md`](docs/SETUP.md) — a step-by-step guide in plain language,
+> including where to get the transcription key and what to do when something
+> breaks. The rest of this section is the short version for developers.
+
 ### With Docker (recommended)
 
 ```bash
@@ -96,7 +101,7 @@ commented list. The settings people actually change:
 ```
 backend/     FastAPI service — pipeline, storage, search, exports
 frontend/    Next.js UI — submit, review, search, export
-docs/        Architecture and API notes
+docs/        SETUP.md (non-technical install guide), API.md, COOKIES.md
 ```
 
 Full design rationale and the V2/V3 extension points live in
