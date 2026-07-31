@@ -9,25 +9,26 @@ setup happens automatically when you open it.
 
 ---
 
-## ⚠️ Read this first — the one thing that will confuse you
+## Before you start
 
-This project's code is **not** on the `main` branch. `main` is deliberately
-empty; everything lives on a branch called:
+`main` contains the whole project, so a normal clone gets everything. Nothing
+special to do.
 
+<details>
+<summary>If the folder looks empty after cloning</summary>
+
+This used to happen when `main` was still an empty starting point and the code
+lived on a feature branch. It shouldn't now — but if you do land on an empty
+folder, you are on the wrong branch rather than looking at a broken repository.
+
+Click the branch name in the **bottom-left corner** of the editor and pick
+`main`, or from a terminal:
+
+```bash
+git checkout main && git pull
 ```
-claude/social-media-research-hub-len3dw
-```
 
-**If you clone and open the project and the folder looks empty, this is why.**
-Nothing is broken and nothing is lost — you are just looking at the empty shelf
-instead of the workbench.
-
-Two ways to avoid it:
-
-- **Best:** merge Pull Request #1 on GitHub first. Then `main` contains
-  everything and you can ignore branches entirely.
-  → https://github.com/bs-hue/bulk-transcript-agent/pull/1
-- **Or:** switch branch after cloning (covered in Step 2 below).
+</details>
 
 ---
 
@@ -58,26 +59,12 @@ repository.
 
 ---
 
-## Step 2 — Switch to the branch with the code
+## Step 2 — Check you're looking at the project
 
-**Skip this entirely if you merged the Pull Request first.**
+The file tree on the left should show `backend`, `frontend` and `docs`. If it
+does, you're in the right place — carry on.
 
-Look at the **bottom-left corner** of the editor window. There's a small branch
-name there — it will say `main`.
-
-1. Click it.
-2. A list appears at the top of the screen.
-3. Choose `claude/social-media-research-hub-len3dw`
-   (it may be listed under "remote branches" — type `social` to filter).
-
-The file tree on the left should now fill up with folders: `backend`,
-`frontend`, `docs`. That's the project.
-
-From a terminal instead:
-
-```bash
-git checkout claude/social-media-research-hub-len3dw
-```
+If it's empty, see the note at the top of this page.
 
 ---
 
@@ -189,7 +176,7 @@ Antigravity's assistant reads the project as it works. Some things worth knowing
 
 | What you see | Why | Fix |
 |---|---|---|
-| Folder looks empty after cloning | You're on `main`, which is empty | Step 2 above |
+| Folder looks empty after cloning | You're on an old feature branch, not `main` | `git checkout main && git pull` |
 | "Python interpreter not found" | Setup task hasn't run yet | Run **Setup: install everything**, then reload the window |
 | Red squiggles under `import` lines | Editor hasn't found the project's Python | Command Palette → **Python: Select Interpreter** → pick the one inside `backend/.venv` |
 | Tasks list is empty | Wrong folder is open | Open the folder containing `backend`, `frontend` and `docs` — not one of them |
