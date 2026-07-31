@@ -13,11 +13,11 @@ from app.services.transcription.base import (
     merge_results,
 )
 from app.services.transcription.faster_whisper import FasterWhisperProvider
-from app.services.transcription.openai_whisper import OpenAIWhisperProvider
 from app.services.transcription.stub import StubProvider
 
+# Every provider here is free and runs locally. Adding a paid one would mean
+# adding a file — see docs/TECH-STACK.md for why Version 1 does not.
 _FACTORIES: dict[str, Callable[[Settings], TranscriptionProvider]] = {
-    OpenAIWhisperProvider.name: OpenAIWhisperProvider,
     FasterWhisperProvider.name: FasterWhisperProvider,
     StubProvider.name: lambda _settings: StubProvider(),
 }

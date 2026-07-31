@@ -93,16 +93,19 @@ npm run dev          # http://localhost:5173
 
 ## Transcription
 
-Local by default — free, offline, and nothing leaves your network.
+Runs on your own machine. Free, offline, and no audio ever leaves your network.
+**There is no paid option in the codebase** — no API key setting exists, so no
+configuration mistake can incur a charge.
 
 | Provider | `TRANSCRIPTION_PROVIDER` | Notes |
 |---|---|---|
 | **faster-whisper** (default) | `faster_whisper` | Free, local, no API key. Set `FASTER_WHISPER_MODEL` (`tiny`/`base`/`small`/`medium`/`large-v3`). Bigger is more accurate and slower. |
-| OpenAI Whisper API | `openai` | Paid fallback if local proves too slow on your hardware. Needs `OPENAI_API_KEY`. Audio over 24 MB is auto-chunked and stitched back with correct timestamps. |
 | Stub | `stub` | Deterministic fake output, for tests and UI work. |
 
-Adding a provider is one file — see
-[`ARCHITECTURE.md`](ARCHITECTURE.md#adding-a-transcription-provider).
+Speed depends on your hardware — see
+[`docs/SETUP.md`](docs/SETUP.md#about-transcription-speed) for the accuracy/speed
+dial and how to tune it. Adding a provider is one file, should a better free one
+appear — see [`ARCHITECTURE.md`](ARCHITECTURE.md#adding-a-transcription-provider).
 
 ---
 

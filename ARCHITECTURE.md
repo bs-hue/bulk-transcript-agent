@@ -86,7 +86,7 @@ volumes of third-party video.
 | `app/services/metadata.py` | `yt-dlp` probe → `VideoMetadata`. |
 | `app/services/limits.py` | Pure functions: metadata + settings → allow/reject verdict. |
 | `app/services/media.py` | Download + ffmpeg audio extraction + chunking. `MediaBackend` protocol so tests fake it. |
-| `app/services/transcription/` | `TranscriptionProvider` registry: `faster_whisper` (default, local), `openai`, `stub`. |
+| `app/services/transcription/` | `TranscriptionProvider` registry: `faster_whisper` (default, local, free) and `stub` (tests). No paid provider exists. |
 | `app/services/users.py` | Accounts: creation, lookup, credential checking. |
 | `app/core/security.py` | bcrypt password hashing and JWT issue/verify. |
 | `app/services/export/` | `Exporter` registry: txt, md, json, srt, vtt, docx, xlsx (+ bulk ZIP). |

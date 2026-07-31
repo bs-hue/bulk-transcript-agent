@@ -52,15 +52,13 @@ class Settings(BaseSettings):
     bootstrap_admin_password: str | None = None
 
     # --- Transcription ---
-    # Local faster-whisper by default: Version 1 runs with no paid API at all.
+    # Local faster-whisper only. Version 1 uses no paid API: there is no setting
+    # here that could send audio to a third party or incur a charge.
     transcription_provider: str = "faster_whisper"
     transcription_language: str | None = None
     faster_whisper_model: str = "base"
     faster_whisper_device: str = "auto"
     faster_whisper_compute_type: str = "default"
-    # Optional paid fallback, off unless explicitly selected.
-    openai_api_key: str | None = None
-    openai_transcription_model: str = "whisper-1"
 
     # --- Limits ---
     max_video_duration_seconds: int = 7200

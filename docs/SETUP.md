@@ -170,20 +170,24 @@ transcription is added as a new version.
 - `FASTER_WHISPER_COMPUTE_TYPE=int8` — noticeably faster on CPU for a small
   accuracy cost. Worth trying if speed is the problem.
 
-### If local transcription is too slow for your hardware
+### If transcription is too slow
 
-There's a paid fallback: OpenAI's transcription API, roughly a fraction of a
-penny per minute. In `.env`:
+In order of what to try:
 
-```
-TRANSCRIPTION_PROVIDER=openai
-OPENAI_API_KEY=sk-your-key-here
-```
+1. **`FASTER_WHISPER_COMPUTE_TYPE=int8`** — often a large speed-up on CPU for a
+   small accuracy cost. Try this first; it's free and takes seconds.
+2. **`FASTER_WHISPER_MODEL=tiny`** — faster again, noticeably rougher. Fine when
+   you only need the gist.
+3. **`WORKER_CONCURRENCY=1`** — counter-intuitive, but on a machine with few
+   cores, running two transcriptions at once makes *both* slow. One at a time
+   often finishes a batch sooner.
+4. **A machine with an NVIDIA graphics card** — 10–20× faster. The single
+   biggest improvement available, and it's a hardware decision, not a software
+   one.
 
-**But try the free path first.** It costs nothing to find out, it keeps client
-research in-house, and you'll be making the decision on evidence from your actual
-machine rather than a guess. If you do switch, set a monthly spend limit in your
-OpenAI billing settings.
+There is deliberately no paid API in this system. If you ever conclude the
+hardware route isn't workable for your volume, that's a decision to raise
+explicitly with costs attached — not something the app should quietly do.
 
 ---
 

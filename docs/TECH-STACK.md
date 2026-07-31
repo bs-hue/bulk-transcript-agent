@@ -156,15 +156,20 @@ network. **Licence:** MIT (the underlying Whisper model is also MIT).
 
 | | Cost | Verdict |
 |---|---|---|
-| **OpenAI Whisper API** | ~$0.006/min → roughly £30–60/month at 100 videos/day | Most accurate and zero infrastructure. But it is a paid API doing something a free one does well, sends client research to a third party, and the running cost grows forever with usage. |
-| **openai-whisper** (the original Python package) | Free | Same model, same accuracy — but 4× slower and uses substantially more memory for identical output. |
-| **AssemblyAI / Deepgram** | ~$0.006–0.015/min | Excellent accuracy plus speaker labels. Paid, and speaker labels are not a Version 1 requirement. |
+| **openai-whisper** (the original Python package) | Free | Same model, same accuracy — but 4× slower and uses substantially more memory for identical output. The closest genuine competitor, and faster-whisper simply beats it. |
+| **Vosk** | Free | Lighter and faster on weak hardware. Noticeably less accurate, especially on accented speech and marketing jargon — which is most of what we transcribe. |
+| **Hosted APIs** (OpenAI Whisper, AssemblyAI, Deepgram) | ~$0.006–0.015/min → roughly £30–60/month at 100 videos/day | Rejected on principle and on merit: a paid API doing something a free one does equally well, that also sends client research to a third party and grows in cost forever. |
 
-**Why faster-whisper:** it is the *same OpenAI Whisper model*, re-implemented on
-CTranslate2 to run about four times faster with less memory. Accuracy is
-equivalent to the paid API for the same model size. It costs nothing, runs
-offline, and keeps client research in-house — which for an agency handling
+**Why faster-whisper:** it is the *same Whisper model* the paid API uses,
+re-implemented on CTranslate2 to run about four times faster with less memory.
+Accuracy is equivalent to the paid API at the same model size. It costs nothing,
+runs offline, and keeps client research in-house — which for an agency handling
 competitor and client material is a real benefit, not just a saving.
+
+**This is the only transcription option in the codebase.** The paid provider was
+removed rather than left switched off, so no configuration mistake can send audio
+to a third party or incur a charge. It remains in Git history if the decision is
+ever revisited.
 
 **Trade-offs, stated plainly:**
 
@@ -177,11 +182,10 @@ competitor and client material is a real benefit, not just a saving.
   wants a GPU. Change `FASTER_WHISPER_MODEL` — no code change.
 - **First run downloads the model** (~150 MB for `base`), cached thereafter.
 
-**The escape hatch:** the OpenAI provider is still implemented and one
-environment variable away (`TRANSCRIPTION_PROVIDER=openai`). If local
-transcription turns out too slow on your hardware, you can switch without a
-code change, having proven the free path first. That is the right order to
-discover it in.
+**If it is too slow:** the levers are `FASTER_WHISPER_COMPUTE_TYPE=int8`, a
+smaller model, lower `WORKER_CONCURRENCY`, or a machine with an NVIDIA GPU — in
+that order. All free. See
+[`docs/SETUP.md`](SETUP.md#if-transcription-is-too-slow).
 
 ---
 
