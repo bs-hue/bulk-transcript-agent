@@ -39,6 +39,11 @@ dev = [
 [tool.setuptools.packages.find]
 include = ["app*"]
 
+[tool.setuptools.package-data]
+# The self-test speech clip must ship with the package so `doctor --deep`
+# works from an installed copy and inside the Docker image.
+app = ["assets/*"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]

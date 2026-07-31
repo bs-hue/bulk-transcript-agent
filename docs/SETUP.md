@@ -88,14 +88,45 @@ docker compose up --build
 The first run takes 5–10 minutes because it's downloading everything it needs.
 Later starts take seconds. Leave this window open — closing it stops the app.
 
-### Step 5: Open it and sign in
+### Step 5: Run the system check
+
+Before opening the app, ask it whether this machine can actually do the job.
+In a **second** terminal window:
+
+```bash
+docker compose exec api python -m app.cli doctor --deep
+```
+
+You'll get a plain-English report:
+
+```
+  [OK  ] Python version            Python 3.11.9
+  [OK  ] ffmpeg (audio)            /usr/bin/ffmpeg
+  [OK  ] Database                  SQLite reachable
+  [OK  ] Sign-in secret            set and long enough
+  [OK  ] No paid services          transcription providers: faster_whisper, stub — all free and local
+  [OK  ] Speech-to-text            faster_whisper · model 'base' · runs locally, free
+  [OK  ] Transcription self-test   heard "The hook is the first three seconds of
+                                   the video." in 2.1s (1.7x realtime)
+
+Everything checks out. You are ready to add videos.
+```
+
+`--deep` downloads the speech model (~150 MB, once) and transcribes a bundled
+3-second clip. **This is the single most useful command in the project** — it
+proves the whole chain works, and the "1.7x realtime" figure tells you roughly
+how fast transcription will be on this machine before you commit to anything.
+
+Anything that says `FAIL` comes with a specific instruction for fixing it.
+
+### Step 6: Open it and sign in
 
 Go to **http://localhost:3000** in a browser and sign in with the email and
 password you put in `.env`.
 
 You should land on "Add videos to research". That's it — you're running.
 
-To stop it: press `Ctrl+C` in that terminal window.
+To stop it: press `Ctrl+C` in the first terminal window.
 
 > **One honest note:** I verified the manual path (Path B) end to end on a real
 > machine — installed it, ran it, clicked through every screen. I could **not**
@@ -120,6 +151,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
 cp ../.env.example ../.env      # then edit ../.env as in Step 3 above
+python -m app.cli doctor --deep            # check this machine can run it
 python -m app.cli create-user --email you@youragency.com --admin
 uvicorn app.main:app --port 8000
 ```
@@ -248,6 +280,16 @@ YouTube works without any of this, unless a specific video is age-restricted.
 | Transcription is very slow | Expected on modest hardware — it runs locally | Try `FASTER_WHISPER_MODEL=tiny` and `FASTER_WHISPER_COMPUTE_TYPE=int8`, or see the fallback above |
 | "Video is 3:12:00, which exceeds the 2:00:00 limit" | Working as designed | Raise `MAX_VIDEO_DURATION_SECONDS` in `.env` if you genuinely need longer |
 | A job says **failed** | Varies — the reason is shown on screen | Click **Try again**; network hiccups usually resolve on a retry |
+
+**Before anything else, run the system check.** It catches most of the above and
+tells you exactly what to do:
+
+```bash
+# Docker:
+docker compose exec api python -m app.cli doctor --deep
+# Without Docker (from the backend folder, with the venv active):
+python -m app.cli doctor --deep
+```
 
 **The golden rule:** almost every problem shows a specific message on screen or in
 the terminal window. Copy that message when asking for help — it's the difference

@@ -1,12 +1,13 @@
 """Command-line admin tasks.
 
 Usage:
+    python -m app.cli doctor --deep          # check this machine can run the hub
     python -m app.cli create-user --email you@agency.com --admin
     python -m app.cli list-users
     python -m app.cli reset-password --email you@agency.com
 
 Deliberately tiny — argparse from the standard library rather than a CLI
-framework, because three commands do not justify a dependency.
+framework, because four commands do not justify a dependency.
 """
 
 from __future__ import annotations
@@ -85,9 +86,29 @@ async def _reset_password(args: argparse.Namespace) -> None:
         print(f"Password updated for {user.email}.")
 
 
+async def _doctor(args: argparse.Namespace) -> None:
+    from app.diagnostics import render, run_diagnostics
+
+    report = await run_diagnostics(deep=args.deep)
+    print(render(report))
+    if not report.ok:
+        raise SystemExit(1)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="app.cli", description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    doctor = subparsers.add_parser(
+        "doctor", help="Check this machine can run the hub"
+    )
+    doctor.add_argument(
+        "--deep",
+        action="store_true",
+        help="Also download the speech model and transcribe a test clip "
+        "(slow the first time, but proves the whole chain works)",
+    )
+    doctor.set_defaults(handler=_doctor)
 
     create = subparsers.add_parser("create-user", help="Add an account")
     create.add_argument("--email", required=True)

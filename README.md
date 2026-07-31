@@ -109,13 +109,20 @@ appear — see [`ARCHITECTURE.md`](ARCHITECTURE.md#adding-a-transcription-provid
 
 ---
 
-## Managing accounts
+## Command line
 
 ```bash
+# Check this machine can run the hub. --deep downloads the speech model and
+# transcribes a bundled clip, proving the whole audio → text chain and
+# reporting how fast transcription is on this hardware.
+python -m app.cli doctor --deep
+
 python -m app.cli create-user --email you@agency.com --admin
 python -m app.cli list-users
 python -m app.cli reset-password --email you@agency.com
 ```
+
+Under Docker, prefix with `docker compose exec api`.
 
 Omit `--password` to be prompted, so it never lands in shell history. Admins can
 also manage the team from the **Team** page in the UI.
@@ -154,10 +161,15 @@ Design rationale and V2/V3 extension points:
 ## Tests
 
 ```bash
-cd backend && pytest        # 136 tests
+cd backend && pytest        # 144 tests
 cd frontend && npm run build && npm run lint
 ```
 
-The backend suite covers URL validation, limits, exports, search, authentication
-and the full pipeline — using the `stub` transcription provider and a fake media
-backend, so it runs without network access, ffmpeg, or API keys.
+The backend suite covers URL validation, limits, exports, search, authentication,
+diagnostics and the full pipeline — using the `stub` transcription provider and a
+fake media backend, so it runs without network access, ffmpeg, or API keys.
+
+One test performs a **real** local transcription of a bundled speech clip. It
+skips automatically when the model has not been downloaded, so a fresh clone
+stays green — but once you have run `doctor --deep`, it proves free local
+transcription genuinely works on your machine.
