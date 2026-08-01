@@ -28,6 +28,7 @@ from app.services.limits import enforce_limits
 from app.services.media import MediaBackend, WorkDirectory, get_media_backend, new_work_directory
 from app.services.metadata import VideoMetadata, fetch_metadata
 from app.services.search import get_search_backend
+from app.services.settings_store import effective_settings
 from app.services.transcription import (
     TranscriptionProvider,
     TranscriptionResult,
@@ -125,7 +126,11 @@ class Pipeline:
     async def _stage_limits(self, ctx: PipelineContext) -> None:
         await self._set_stage(ctx.job_id, JobStage.CHECKING_LIMITS)
         assert ctx.metadata is not None
-        enforce_limits(ctx.metadata, self.settings)
+        # An administrator may have changed the limits since this process
+        # started, so read the effective values rather than the startup ones.
+        async with session_scope() as session:
+            settings = await effective_settings(session, self.settings)
+        enforce_limits(ctx.metadata, settings)
 
     async def _stage_download(self, ctx: PipelineContext) -> None:
         await self._set_stage(ctx.job_id, JobStage.DOWNLOADING)

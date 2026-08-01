@@ -104,6 +104,26 @@ class User(Base):
         return self.role == UserRole.ADMIN.value
 
 
+class AppSetting(Base):
+    """A runtime-changeable setting, overriding the environment default.
+
+    Only the handful of settings an administrator should be able to change from
+    the Settings screen live here — limits, language, model size. Anything
+    security- or infrastructure-related (the signing key, the database URL)
+    stays environment-only and is deliberately not reachable from the UI.
+    """
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    #: Stored as text and coerced on read, so one table serves every type.
+    value: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+    updated_by: Mapped[str | None] = mapped_column(String(32), default=None)
+
+
 class Video(Base):
     """A piece of source content. One row per unique platform video."""
 
@@ -167,6 +187,12 @@ class Job(Base):
     # Groups the jobs created by a single multi-URL submission, so the UI can
     # show "batch 7 of 12 complete" without the client tracking ids itself.
     batch_id: Mapped[str | None] = mapped_column(String(32), default=None)
+
+    # Who submitted it. SET NULL rather than CASCADE: removing someone from the
+    # team must not delete the research they collected.
+    submitted_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), default=None, index=True
+    )
 
     status: Mapped[str] = mapped_column(String(16), default=JobStatus.QUEUED.value, index=True)
     stage: Mapped[str] = mapped_column(String(32), default=JobStage.PENDING.value)

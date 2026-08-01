@@ -186,6 +186,7 @@ class JobSummary(BaseModel):
     id: str
     video_id: str
     batch_id: str | None = None
+    submitted_by: str | None = None
     status: str
     stage: str
     progress: float
@@ -200,6 +201,7 @@ class JobSummary(BaseModel):
 class JobDetail(JobSummary):
     video: VideoSummary | None = None
     transcript_id: str | None = None
+    submitted_by_name: str | None = None
 
 
 class JobListResponse(Page):
@@ -252,6 +254,70 @@ class TranscriptDetail(TranscriptSummary):
 
 class TranscriptListResponse(Page):
     items: list[TranscriptSummary]
+
+
+class RecentTranscript(TranscriptSummary):
+    video: VideoSummary | None = None
+
+
+# --- dashboard ---------------------------------------------------------------
+
+
+class DashboardResponse(BaseModel):
+    """Everything the landing page shows, in one request."""
+
+    in_progress: int
+    finished_today: int
+    needs_attention: int
+    total_research: int
+    active_jobs: list[JobDetail]
+    recent_transcripts: list[RecentTranscript]
+
+
+# --- settings ----------------------------------------------------------------
+
+
+class SettingDefinition(BaseModel):
+    """Describes a changeable setting, so the UI renders it without hardcoding."""
+
+    key: str
+    label: str
+    help: str
+    kind: Literal["int", "str"]
+    minimum: int | None = None
+    maximum: int | None = None
+    choices: list[str] | None = None
+    applies_to: str
+    #: What the number means, so the UI can show "2 hours" beside "7200".
+    unit: Literal["seconds", "bytes", "count"] | None = None
+
+
+class SettingsResponse(BaseModel):
+    values: dict[str, object]
+    definitions: list[SettingDefinition]
+    transcription_provider: str
+    cookies_configured: bool
+    worker_concurrency: int
+    environment: str
+
+
+class SettingsUpdateRequest(BaseModel):
+    values: dict[str, object] = Field(min_length=1)
+
+
+class SystemCheckResult(BaseModel):
+    name: str
+    ok: bool
+    warning_only: bool
+    detail: str
+    fix: str | None = None
+
+
+class SystemCheckResponse(BaseModel):
+    ok: bool
+    results: list[SystemCheckResult]
+    #: The same report the command line prints, for copying into a support message.
+    text: str
 
 
 # --- search ------------------------------------------------------------------

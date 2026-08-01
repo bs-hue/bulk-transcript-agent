@@ -9,7 +9,17 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 
 from app.api.deps import get_current_user
-from app.api.routes import auth, exports, jobs, meta, search, transcripts, videos
+from app.api.routes import (
+    auth,
+    dashboard,
+    exports,
+    jobs,
+    meta,
+    search,
+    settings,
+    transcripts,
+    videos,
+)
 
 api_router = APIRouter(prefix="/api")
 
@@ -20,6 +30,8 @@ api_router.include_router(auth.router)
 # Everything else requires a valid token.
 protected = APIRouter(dependencies=[Depends(get_current_user)])
 protected.include_router(meta.router)
+protected.include_router(dashboard.router)
+protected.include_router(settings.router)
 protected.include_router(videos.router)
 protected.include_router(jobs.router)
 protected.include_router(transcripts.router)

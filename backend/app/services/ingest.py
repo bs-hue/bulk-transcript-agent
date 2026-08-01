@@ -102,6 +102,7 @@ async def submit_urls(
     *,
     language: str | None = None,
     settings: Settings | None = None,
+    submitted_by: str | None = None,
 ) -> SubmissionResult:
     """Validate URLs and queue a job for each accepted one.
 
@@ -146,6 +147,7 @@ async def submit_urls(
         job = Job(
             video_id=video.id,
             batch_id=batch_id,
+            submitted_by=submitted_by,
             status=JobStatus.QUEUED.value,
             language=language,
         )

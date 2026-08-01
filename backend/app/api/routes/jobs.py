@@ -12,7 +12,7 @@ from sqlalchemy.orm import selectinload
 
 from app.api.deps import DbSession
 from app.core.errors import NotFoundError
-from app.db.models import Job, JobStatus, Transcript
+from app.db.models import Job, JobStatus, Transcript, User
 from app.schemas import BatchStatusResponse, JobDetail, JobListResponse, VideoSummary
 from app.workers.queue import cancel_job, retry_job
 
@@ -30,6 +30,13 @@ async def _to_detail(session, job: Job) -> JobDetail:  # noqa: ANN001
             .limit(1)
         )
     ).scalar_one_or_none()
+
+    # Resolved for display. Null when the account has since been removed —
+    # deleting a colleague must not delete the research they collected.
+    if job.submitted_by:
+        submitter = await session.get(User, job.submitted_by)
+        if submitter is not None:
+            detail.submitted_by_name = submitter.full_name or submitter.email
     return detail
 
 
