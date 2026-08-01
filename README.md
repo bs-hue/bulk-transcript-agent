@@ -57,6 +57,11 @@ Plus sign-in with JWT, and admin-managed team accounts.
 > [`docs/SETUP.md`](docs/SETUP.md) — a step-by-step guide in plain language,
 > including what to do when something breaks. The rest of this section is the
 > short version for developers.
+>
+> **Opening it in an editor** (Antigravity, VS Code, Cursor, Windsurf)? See
+> [`docs/OPEN-IN-EDITOR.md`](docs/OPEN-IN-EDITOR.md). The project ships with
+> `.vscode/` tasks, so install, check and run are menu items rather than
+> commands to memorise.
 
 ### With Docker (recommended)
 
@@ -150,7 +155,8 @@ The settings people actually change:
 ```
 backend/     FastAPI service — pipeline, storage, search, exports, auth
 frontend/    React + Vite UI — submit, review, search, export, team
-docs/        SETUP.md · TECH-STACK.md · API.md · COOKIES.md
+docs/        SETUP.md · OPEN-IN-EDITOR.md · TECH-STACK.md · API.md · COOKIES.md
+.vscode/     Shared editor tasks — install, check, run, test
 ```
 
 Design rationale and V2/V3 extension points:

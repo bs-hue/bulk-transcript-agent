@@ -35,4 +35,12 @@ tsconfig.tsbuildinfo
 # Editors / OS
 .DS_Store
 .idea/
-.vscode/
+
+# Editor config: personal settings stay local, shared project setup is committed
+# so the project configures itself when opened (Antigravity, VS Code, Cursor,
+# Windsurf — they all read this folder).
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
