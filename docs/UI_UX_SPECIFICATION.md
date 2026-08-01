@@ -75,7 +75,7 @@ id, or a technical term without a plain-English explanation beside it.**
 
 ---
 
-### 3.2 Dashboard — **to be built**
+### 3.2 Dashboard — **built**
 
 **Route:** `/` · **Access:** any signed-in user
 **This becomes the landing page.** "New Job" moves to `/jobs/new`.
@@ -92,9 +92,13 @@ me?*
    | Tile | Value | Links to |
    |---|---|---|
    | In progress | count of running + queued jobs | Job list, filtered to active |
-   | Finished today | jobs completed since midnight | History |
+   | Finished today | jobs completed since midnight (UTC) | Job list, filtered to completed |
    | Needs attention | failed jobs | Job list, filtered to failed |
-   | Total research | transcripts stored, all time | History |
+   | Total research | videos with a transcript, all time | History |
+
+   Each tile opens what it counted. *Total research* counts **videos**, not
+   transcripts, because History lists videos — transcribing the same video
+   twice must not make the tile and the screen it opens disagree.
 
    The *Needs attention* tile is the only one that changes colour — amber when
    above zero, neutral when zero. Nothing else competes for the eye.
@@ -149,7 +153,7 @@ not here — one place to look, not two.
 
 ---
 
-### 3.4 Job Details — **to be built**
+### 3.4 Job Details — **built**
 
 **Route:** `/jobs/:jobId` · **Access:** any signed-in user
 
@@ -219,7 +223,7 @@ spec, and it pairs naturally with Jobs.**
 
 ---
 
-### 3.7 Settings — **to be built**
+### 3.7 Settings — **built**
 
 **Route:** `/settings` · **Access:** see per-section notes
 
@@ -235,9 +239,15 @@ spec, and it pairs naturally with Jobs.**
 Every admin setting states what it affects and whether it applies retroactively.
 Nothing here silently changes past research.
 
+Numbers are stored in the unit the backend needs — seconds, bytes — but never
+shown alone. Each number field prints its value in plain English beside the box,
+updating as it is typed: `7200` reads *2 hours*, `2147483648` reads *2.0 GB*.
+The unit comes from the API's setting definition, so the screen hardcodes
+nothing and a new setting arrives already legible.
+
 ---
 
-### 3.8 Search *(unplanned, recommended to keep)*
+### 3.8 Search — **built** *(kept, with approval)*
 
 **Route:** `/search`
 
@@ -245,7 +255,7 @@ Not in the original screen list, but it is the feature that makes the collected
 research compound, and it is the foundation of V3's semantic search. Retaining
 it costs nothing and removing it would waste working code.
 
-**Requesting approval to keep this screen.**
+**Approved and kept.**
 
 ---
 
