@@ -157,10 +157,10 @@ To stop: click the bin icon on those terminal panels.
 
 Antigravity's assistant reads the project as it works. Some things worth knowing:
 
-- **Point it at the docs.** [`ARCHITECTURE.md`](../ARCHITECTURE.md) explains how
+- **Point it at the docs.** [`TECHNICAL_ARCHITECTURE.md`](TECHNICAL_ARCHITECTURE.md) explains how
   the pieces fit and where new features are meant to attach. Asking it to read
   that first produces much better answers than asking cold.
-- **`docs/TECH-STACK.md`** records *why* each technology was chosen. If the
+- **`docs/TECH_STACK.md`** records *why* each technology was chosen. If the
   assistant suggests replacing something, that file usually already covers
   whether the alternative was considered and rejected.
 - **Keep the free-first rule explicit.** If you ask for new features, say "no

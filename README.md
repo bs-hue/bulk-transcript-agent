@@ -12,7 +12,7 @@ gathering.
 **Runs on free, open-source software end to end.** No paid API, no licence fee,
 no SaaS subscription. Transcription runs locally. The only cost is the server.
 Every dependency is justified against alternatives in
-[`docs/TECH-STACK.md`](docs/TECH-STACK.md).
+[`docs/TECH_STACK.md`](docs/TECH_STACK.md).
 
 ---
 
@@ -110,7 +110,7 @@ configuration mistake can incur a charge.
 Speed depends on your hardware — see
 [`docs/SETUP.md`](docs/SETUP.md#about-transcription-speed) for the accuracy/speed
 dial and how to tune it. Adding a provider is one file, should a better free one
-appear — see [`ARCHITECTURE.md`](ARCHITECTURE.md#adding-a-transcription-provider).
+appear — see [`docs/TECHNICAL_ARCHITECTURE.md`](docs/TECHNICAL_ARCHITECTURE.md#adding-a-transcription-provider).
 
 ---
 
@@ -155,12 +155,12 @@ The settings people actually change:
 ```
 backend/     FastAPI service — pipeline, storage, search, exports, auth
 frontend/    React + Vite UI — submit, review, search, export, team
-docs/        SETUP.md · OPEN-IN-EDITOR.md · TECH-STACK.md · API.md · COOKIES.md
+docs/        The 8 workflow deliverables, plus SETUP · OPEN-IN-EDITOR · COOKIES
 .vscode/     Shared editor tasks — install, check, run, test
 ```
 
 Design rationale and V2/V3 extension points:
-[`ARCHITECTURE.md`](ARCHITECTURE.md).
+[`docs/TECHNICAL_ARCHITECTURE.md`](docs/TECHNICAL_ARCHITECTURE.md).
 
 ---
 

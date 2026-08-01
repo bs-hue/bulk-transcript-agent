@@ -3,7 +3,7 @@
 Optimising, in order, for: **simplicity → maintainability → scalability →
 extensibility → developer experience → performance → security** — and, across all
 of them, **free and open source first**. Every dependency choice is argued in
-[`docs/TECH-STACK.md`](docs/TECH-STACK.md); this document is about how the pieces
+[`docs/TECH_STACK.md`](TECH_STACK.md); this document is about how the pieces
 fit together.
 
 Version 1 does one thing well: turn a pasted URL into stored, searchable,

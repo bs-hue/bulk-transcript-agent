@@ -340,8 +340,8 @@ one-line settings change, not a rebuild — that was planned for.
 
 - **Technical setup questions** → whoever manages your IT
 - **Why each piece of technology was chosen, and what it costs** →
-  [`docs/TECH-STACK.md`](TECH-STACK.md)
+  [`docs/TECH_STACK.md`](TECH_STACK.md)
 - **What the system does and why it's built this way** →
-  [`ARCHITECTURE.md`](../ARCHITECTURE.md)
-- **Connecting other software to it** → [`docs/API.md`](API.md), or the
+  [`TECHNICAL_ARCHITECTURE.md`](TECHNICAL_ARCHITECTURE.md)
+- **Connecting other software to it** → [`docs/API_SPECIFICATION.md`](API_SPECIFICATION.md), or the
   self-documenting page at http://localhost:8000/docs while it's running
