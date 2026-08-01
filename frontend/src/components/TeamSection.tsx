@@ -18,7 +18,7 @@ import { errorMessage, useAuth } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import type { User } from "@/lib/types";
 
-export function UsersPage() {
+export function TeamSection() {
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,10 +61,10 @@ export function UsersPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+    <Card>
+      <CardHeader className="flex-row items-start justify-between space-y-0">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Team</h1>
+          <CardTitle className="text-base">Team</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">
             Who can sign in to the research hub.
           </p>
@@ -73,8 +73,9 @@ export function UsersPage() {
           <UserPlus />
           {showForm ? "Cancel" : "Add person"}
         </Button>
-      </header>
+      </CardHeader>
 
+      <CardContent className="space-y-4">
       <ErrorNotice message={error} />
 
       {showForm ? (
@@ -91,7 +92,7 @@ export function UsersPage() {
       ) : users.length === 0 ? (
         <EmptyState title="No accounts" description="Add the first team member." />
       ) : (
-        <Card className="divide-y">
+        <div className="divide-y rounded-md border">
           {users.map((user) => (
             <div key={user.id} className="flex flex-wrap items-center gap-4 p-4">
               <div className="min-w-0 flex-1">
@@ -124,9 +125,10 @@ export function UsersPage() {
               )}
             </div>
           ))}
-        </Card>
+        </div>
       )}
-    </div>
+      </CardContent>
+    </Card>
   );
 }
 

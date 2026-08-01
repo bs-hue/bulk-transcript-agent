@@ -22,6 +22,30 @@ export function formatBytes(bytes: number | null | undefined): string {
   return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
 }
 
+function plural(value: number, noun: string): string {
+  return `${value} ${noun}${value === 1 ? "" : "s"}`;
+}
+
+/** "7200 seconds" told nobody anything; "2 hours" does. Used beside settings
+ *  inputs, which store raw seconds and bytes because the backend needs them. */
+export function describeSetting(raw: string, unit: string | null): string | null {
+  const value = Number(raw);
+  if (!raw.trim() || Number.isNaN(value) || value < 0) return null;
+
+  if (unit === "bytes") return formatBytes(value);
+  if (unit !== "seconds") return null;
+
+  const total = Math.round(value);
+  if (total < 60) return plural(total, "second");
+  if (total < 3600) return plural(Math.round(total / 60), "minute");
+
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.round((total % 3600) / 60);
+  return minutes === 0
+    ? plural(hours, "hour")
+    : `${plural(hours, "hour")} ${plural(minutes, "minute")}`;
+}
+
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const date = new Date(iso);

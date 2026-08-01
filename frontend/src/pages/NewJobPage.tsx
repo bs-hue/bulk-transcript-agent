@@ -1,29 +1,30 @@
 import { AlertTriangle, ArrowRight } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { ErrorNotice, PlatformBadge, Spinner, StatusBadge, Thumbnail } from "@/components/shared";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ErrorNotice, PlatformBadge, Thumbnail } from "@/components/shared";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/auth";
-import { formatBytes, formatDuration, joinParts, splitUrls, stageLabel } from "@/lib/format";
-import type { BatchStatus, Meta, Preview } from "@/lib/types";
+import { formatBytes, formatDuration, joinParts, splitUrls } from "@/lib/format";
+import type { Meta, Preview } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type Step = "input" | "review" | "processing";
+type Step = "input" | "review";
 
-const POLL_INTERVAL_MS = 2000;
-const STEPS: { key: Step; label: string }[] = [
+// The third step happens on the Job Details screen; it is shown here only so
+// the user can see where they are in the whole flow.
+const STEPS: { key: Step | "transcribe"; label: string }[] = [
   { key: "input", label: "Paste URLs" },
   { key: "review", label: "Review" },
-  { key: "processing", label: "Transcribe" },
+  { key: "transcribe", label: "Transcribe" },
 ];
 
-export function SubmitPage() {
+export function NewJobPage() {
+  const navigate = useNavigate();
   const [meta, setMeta] = useState<Meta | null>(null);
   const [step, setStep] = useState<Step>("input");
   const [text, setText] = useState("");
@@ -32,7 +33,6 @@ export function SubmitPage() {
 
   const [previews, setPreviews] = useState<Preview[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [batch, setBatch] = useState<BatchStatus | null>(null);
 
   useEffect(() => {
     // Capabilities come from the server so the UI never hardcodes limits.
@@ -77,42 +77,16 @@ export function SubmitPage() {
     setBusy(true);
     try {
       const submission = await api.submit(chosen);
-      setBatch(await api.batchStatus(submission.batch_id));
-      setStep("processing");
+      const firstJob = submission.results.find((r) => r.accepted)?.job_id;
+      // Progress is watched on Job Details, not here — one place to look.
+      navigate(firstJob ? `/jobs/${firstJob}` : "/jobs");
     } catch (err) {
       setError(errorMessage(err));
-    } finally {
       setBusy(false);
     }
-  }, [previews, selected]);
+  }, [previews, selected, navigate]);
 
-  // Poll until every job in the batch reaches a terminal state.
-  const batchId = batch?.batch_id ?? null;
-  const finished = batch ? batch.queued === 0 && batch.running === 0 : false;
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  useEffect(() => {
-    if (!batchId || finished) return;
-    timer.current = setInterval(async () => {
-      try {
-        setBatch(await api.batchStatus(batchId));
-      } catch {
-        // A transient failure should not tear down the view; the next tick retries.
-      }
-    }, POLL_INTERVAL_MS);
-    return () => {
-      if (timer.current) clearInterval(timer.current);
-    };
-  }, [batchId, finished]);
-
-  function reset() {
-    setStep("input");
-    setText("");
-    setPreviews([]);
-    setSelected(new Set());
-    setBatch(null);
-    setError(null);
-  }
 
   function toggle(url: string) {
     setSelected((current) => {
@@ -210,9 +184,6 @@ export function SubmitPage() {
         />
       ) : null}
 
-      {step === "processing" && batch ? (
-        <ProcessingStep batch={batch} finished={finished} onReset={reset} />
-      ) : null}
     </div>
   );
 }
@@ -338,85 +309,3 @@ function PreviewRow({
   );
 }
 
-function ProcessingStep({
-  batch,
-  finished,
-  onReset,
-}: {
-  batch: BatchStatus;
-  finished: boolean;
-  onReset: () => void;
-}) {
-  const done = batch.completed + batch.failed + batch.cancelled;
-
-  return (
-    <section className="space-y-4">
-      <Card>
-        <CardHeader className="space-y-3">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <CardTitle className="text-base">
-                {finished ? "Batch complete" : "Transcribing…"}
-              </CardTitle>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {done} of {batch.total} finished · {batch.completed} succeeded ·{" "}
-                {batch.failed} failed
-              </p>
-            </div>
-            {finished ? null : <Spinner />}
-          </div>
-          <Progress value={batch.total ? (done / batch.total) * 100 : 0} />
-        </CardHeader>
-
-        <div className="divide-y border-t">
-          {batch.jobs.map((job) => (
-            <div key={job.id} className="flex items-start gap-4 p-4">
-              <Thumbnail
-                src={job.video?.thumbnail_url}
-                alt={job.video?.title ?? "Video"}
-                className="h-14 w-24"
-              />
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge status={job.status} />
-                  <PlatformBadge platform={job.video?.platform} />
-                </div>
-                <p className="truncate text-sm font-medium">
-                  {job.video?.title ?? job.video?.canonical_url ?? "Loading details…"}
-                </p>
-
-                {job.status === "running" ? (
-                  <>
-                    <Progress value={job.progress * 100} />
-                    <p className="text-xs text-muted-foreground">{stageLabel(job.stage)}</p>
-                  </>
-                ) : null}
-
-                {job.error_message ? (
-                  <p className="text-xs text-destructive">{job.error_message}</p>
-                ) : null}
-              </div>
-
-              {job.status === "completed" && job.video_id ? (
-                <Button asChild variant="outline" size="sm">
-                  <Link to={`/library/${job.video_id}`}>Open</Link>
-                </Button>
-              ) : null}
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      <div className="flex items-center justify-between gap-4">
-        <Button variant="outline" onClick={onReset}>
-          Add more videos
-        </Button>
-        {batch.completed > 0 ? (
-          <Button asChild>
-            <Link to="/library">Go to library</Link>
-          </Button>
-        ) : null}
-      </div>
-    </section>
-  );
-}

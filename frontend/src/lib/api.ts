@@ -12,7 +12,10 @@ import type {
   Paged,
   Preview,
   SearchResponse,
+  Dashboard,
+  SettingsPayload,
   Submission,
+  SystemCheck,
   TokenResponse,
   TranscriptDetail,
   User,
@@ -178,6 +181,21 @@ export const api = {
   // discovery
   meta: () => request<Meta>("/api/meta"),
 
+  // dashboard
+  dashboard: () => request<Dashboard>("/api/dashboard"),
+
+  // settings
+  settings: () => request<SettingsPayload>("/api/settings"),
+
+  updateSettings: (values: Record<string, string | number | null>) =>
+    request<SettingsPayload>("/api/settings", {
+      method: "PATCH",
+      body: JSON.stringify({ values }),
+    }),
+
+  systemCheck: (deep = false) =>
+    request<SystemCheck>(`/api/settings/system-check${deep ? "?deep=true" : ""}`),
+
   // submission
   preview: (urls: string[]) =>
     request<{ results: Preview[] }>("/api/videos/preview", {
@@ -193,6 +211,9 @@ export const api = {
 
   // jobs
   batchStatus: (batchId: string) => request<BatchStatus>(`/api/jobs/batch/${batchId}`),
+  job: (jobId: string) => request<Job>(`/api/jobs/${jobId}`),
+  jobs: (params: { status?: string; batch_id?: string; limit?: number; offset?: number }) =>
+    request<Paged<Job>>(`/api/jobs${query(params)}`),
   retryJob: (jobId: string) => request<Job>(`/api/jobs/${jobId}/retry`, { method: "POST" }),
   cancelJob: (jobId: string) => request<Job>(`/api/jobs/${jobId}/cancel`, { method: "POST" }),
 

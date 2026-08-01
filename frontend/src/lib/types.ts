@@ -105,7 +105,7 @@ export interface Segment {
   speaker: string | null;
 }
 
-export interface TranscriptDetail {
+export interface TranscriptSummary {
   id: string;
   video_id: string;
   language: string | null;
@@ -114,6 +114,9 @@ export interface TranscriptDetail {
   word_count: number;
   duration_seconds: number | null;
   created_at: string;
+}
+
+export interface TranscriptDetail extends TranscriptSummary {
   text: string;
   segments: Segment[];
   video?: VideoSummary | null;
@@ -122,6 +125,8 @@ export interface TranscriptDetail {
 export type JobStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 
 export interface Job {
+  submitted_by?: string | null;
+  submitted_by_name?: string | null;
   id: string;
   video_id: string;
   batch_id: string | null;
@@ -184,4 +189,56 @@ export interface SearchHit {
 
 export interface SearchResponse extends Paged<SearchHit> {
   query: string;
+}
+
+// --- dashboard ---------------------------------------------------------------
+
+export interface RecentTranscript extends TranscriptSummary {
+  video: VideoSummary | null;
+}
+
+export interface Dashboard {
+  in_progress: number;
+  finished_today: number;
+  needs_attention: number;
+  total_research: number;
+  active_jobs: Job[];
+  recent_transcripts: RecentTranscript[];
+}
+
+// --- settings ----------------------------------------------------------------
+
+export interface SettingDefinition {
+  key: string;
+  label: string;
+  help: string;
+  kind: "int" | "str";
+  minimum: number | null;
+  maximum: number | null;
+  choices: string[] | null;
+  applies_to: string;
+  unit: "seconds" | "bytes" | "count" | null;
+}
+
+export interface SettingsPayload {
+  values: Record<string, string | number | null>;
+  definitions: SettingDefinition[];
+  transcription_provider: string;
+  cookies_configured: boolean;
+  worker_concurrency: number;
+  environment: string;
+}
+
+export interface SystemCheckResult {
+  name: string;
+  ok: boolean;
+  warning_only: boolean;
+  detail: string;
+  fix: string | null;
+}
+
+export interface SystemCheck {
+  ok: boolean;
+  results: SystemCheckResult[];
+  text: string;
 }
