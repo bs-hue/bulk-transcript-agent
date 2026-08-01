@@ -1,4 +1,5 @@
 import { AlertCircle, ImageOff, Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -43,15 +44,32 @@ export function Thumbnail({
   alt: string;
   className?: string;
 }) {
+  // Platform thumbnail URLs expire and CDNs fail. Without this, a dead URL
+  // renders as a broken-image icon with the alt text sprawling across the row.
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+
   const base = cn("shrink-0 rounded-md object-cover", className ?? "h-16 w-28");
-  if (!src) {
+  if (!src || failed) {
     return (
-      <div className={cn(base, "flex items-center justify-center bg-muted")}>
+      <div
+        className={cn(base, "flex items-center justify-center bg-muted")}
+        role="img"
+        aria-label={alt}
+      >
         <ImageOff className="h-4 w-4 text-muted-foreground" />
       </div>
     );
   }
-  return <img src={src} alt={alt} className={base} loading="lazy" />;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className={base}
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
 }
 
 export function ErrorNotice({ message }: { message: string | null | undefined }) {
