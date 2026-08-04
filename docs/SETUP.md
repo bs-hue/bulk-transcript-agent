@@ -105,7 +105,7 @@ You'll get a plain-English report:
   [OK  ] Database                  SQLite reachable
   [OK  ] Sign-in secret            set and long enough
   [OK  ] No paid services          transcription providers: faster_whisper, stub — all free and local
-  [OK  ] Speech-to-text            faster_whisper · model 'base' · runs locally, free
+  [OK  ] Speech-to-text            faster_whisper · model 'small' · runs locally, free
   [OK  ] Transcription self-test   heard "The hook is the first three seconds of
                                    the video." in 2.1s (1.7x realtime)
 
@@ -183,23 +183,27 @@ Both windows need to stay open while you use the app.
 Transcription runs on your own machine, so speed depends on your hardware. This
 is the main thing to understand about the setup.
 
-**Roughly what to expect** with the default `base` model on a normal CPU: about
-as long as the video itself. A 10-minute video takes roughly 10 minutes; a
-30-second Reel takes well under a minute. With an NVIDIA graphics card, 10–20×
-faster.
+**Roughly what to expect** with the default `small` model on a normal CPU:
+somewhere around half to twice the length of the video itself. A 30-second Reel
+takes well under a minute; a 10-minute video takes roughly 10–20 minutes. With
+an NVIDIA graphics card, 10–30× faster. Every job logs its actual speed, so you
+never have to guess — see "Making bulk transcription faster" below.
 
 **The accuracy dial** is `FASTER_WHISPER_MODEL` in `.env`:
 
 | Setting | Speed | Accuracy | Good for |
 |---|---|---|---|
-| `tiny` | Fastest | Rough | Quick gist only |
-| `base` *(default)* | Fast | Good | Most Reels and short videos |
-| `small` | ~2× slower than base | Better | Worth it if your machine can take it |
-| `medium` | Slow on CPU | Very good | GPU recommended |
+| `tiny` | Fastest | Rough | Nothing serious |
+| `base` | Fast | Fine in clear English, poor in Hindi | Quick English gist |
+| `small` *(default)* | ~2× slower than base | Good | Most work, including Hindi |
+| `medium` | ~2× slower again | Very good | Hinglish, accents, noisy audio |
 | `large-v3` | Slowest | Best | GPU strongly recommended |
 
 Change the value, restart, done. Existing transcripts are untouched — a new
 transcription is added as a new version.
+
+You can also change this from **Settings → System → Accuracy** without touching
+any file or restarting anything.
 
 **Two other useful settings:**
 - `WORKER_CONCURRENCY` — how many videos transcribe at once. On a small server
