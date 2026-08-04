@@ -144,6 +144,12 @@ class FasterWhisperProvider(TranscriptionProvider):
             repetition_penalty=self.settings.faster_whisper_repetition_penalty,
             # Words the model would otherwise have to guess from sound alone.
             hotwords=(self.settings.transcription_vocabulary or None),
+            # Only consulted when `language` is None. Listening to more of the
+            # video before deciding is the difference between "this is Hindi"
+            # and "the first thing I heard was a music sting, so, Indonesian".
+            language_detection_segments=(
+                self.settings.faster_whisper_language_detection_segments
+            ),
         )
 
         segments: list[TranscriptSegmentData] = []
@@ -164,6 +170,15 @@ class FasterWhisperProvider(TranscriptionProvider):
         # rather than from a stopwatch. Above 1x means faster than real time.
         audio_seconds = getattr(info, "duration", None)
         elapsed = time.monotonic() - started
+        detected = getattr(info, "language", None)
+        if language is None and detected:
+            # Printed because a wrong guess here ruins the entire transcript,
+            # and this line is the only place it is visible.
+            logger.info(
+                "Language was not set; detected %r with %.0f%% confidence",
+                detected,
+                100 * (getattr(info, "language_probability", 0.0) or 0.0),
+            )
         if audio_seconds and elapsed > 0:
             logger.info(
                 "Transcribed %.0fs of audio in %.0fs (%.1fx real time, model=%s, %s)",

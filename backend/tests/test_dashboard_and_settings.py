@@ -309,3 +309,90 @@ def test_repetition_is_penalised_by_default() -> None:
     from app.config import Settings
 
     assert Settings().faster_whisper_repetition_penalty > 1.0
+
+
+async def test_the_settings_screen_actually_reaches_the_transcriber(
+    session, settings, fake_media, patched_metadata, monkeypatch
+) -> None:
+    """The bug this exists to prevent: settings were read once at startup, so
+    changing the spoken language or the model on the Settings screen changed
+    nothing at all. Hindi videos kept coming back transcribed as if English."""
+    seen: dict[str, object] = {}
+
+    from app.services.transcription import base as base_module
+
+    class Recorder(base_module.TranscriptionProvider):
+        name = "recorder"
+        max_audio_bytes = None
+
+        def __init__(self, provider_settings) -> None:  # noqa: ANN001
+            seen["model"] = provider_settings.faster_whisper_model
+            seen["vocabulary"] = provider_settings.transcription_vocabulary
+
+        async def transcribe(self, audio_path, *, language=None):  # noqa: ANN001
+            seen["language"] = language
+            return base_module.TranscriptionResult(
+                text="ok", segments=[], language=language, provider=self.name
+            )
+
+    monkeypatch.setattr(
+        "app.services.pipeline.get_transcription_provider", lambda s: Recorder(s)
+    )
+
+    await update_settings(
+        session,
+        {
+            "transcription_language": "hi",
+            "faster_whisper_model": "medium",
+            "transcription_vocabulary": "black obsidian, tiger eye",
+        },
+    )
+
+    result = await submit_urls(session, [URL])
+    await Pipeline(settings).run(result.outcomes[0].job_id)
+
+    assert seen["language"] == "hi"
+    assert seen["model"] == "medium"
+    assert seen["vocabulary"] == "black obsidian, tiger eye"
+
+
+# --- language, by the name a person would type -------------------------------
+
+
+def test_the_language_can_be_typed_by_name() -> None:
+    """The Settings screen once had a free-text box. Someone typed "Hindi",
+    which is the only sensible thing to type, and Whisper — which wants "hi" —
+    treated it as no language at all and quietly went back to guessing."""
+    from app.services.transcription.languages import normalise
+
+    assert normalise("Hindi") == "hi"
+    assert normalise("hindi") == "hi"
+    assert normalise("hi") == "hi"
+    assert normalise("Hinglish") == "hi"  # still Hindi as far as the model knows
+    assert normalise("") is None
+    assert normalise(None) is None
+
+
+def test_an_unknown_language_is_refused_rather_than_ignored() -> None:
+    from app.core.errors import AppError
+    from app.services.transcription.languages import normalise
+
+    with pytest.raises(AppError) as caught:
+        normalise("Klingon")
+    assert "Hindi" in str(caught.value)  # the message lists what does work
+
+
+async def test_a_language_name_saved_from_the_screen_is_stored_as_a_code(
+    admin_client,
+) -> None:
+    response = await admin_client.patch(
+        "/api/settings", json={"values": {"transcription_language": "Hindi"}}
+    )
+    assert response.status_code == 200
+    assert response.json()["values"]["transcription_language"] == "hi"
+
+
+def test_a_language_name_in_the_env_file_also_works() -> None:
+    from app.config import Settings
+
+    assert Settings(transcription_language="Hindi").transcription_language == "hi"

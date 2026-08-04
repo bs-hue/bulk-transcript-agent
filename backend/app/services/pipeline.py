@@ -62,6 +62,11 @@ class PipelineContext:
     source_url: str
     language: str | None
     work: WorkDirectory
+    #: The settings this job runs under: environment defaults with whatever an
+    #: administrator has since changed on the Settings screen applied on top.
+    #: Read once per job so a change takes effect on the next video rather than
+    #: on the next restart — and so one job cannot change under its own feet.
+    settings: Settings | None = None
     parsed: ParsedURL | None = None
     metadata: VideoMetadata | None = None
     video_path: Path | None = None
@@ -92,6 +97,16 @@ class Pipeline:
     @property
     def provider(self) -> TranscriptionProvider:
         return self._provider or get_transcription_provider(self.settings)
+
+    def provider_for(self, settings: Settings) -> TranscriptionProvider:
+        """The provider built from this job's live settings.
+
+        The model size, the spoken language and the expected vocabulary are all
+        changeable from the Settings screen, and all of them are read by the
+        provider — so it has to be built from the effective settings, not from
+        the ones this process happened to start with.
+        """
+        return self._provider or get_transcription_provider(settings)
 
     # --- progress ---------------------------------------------------------
 
@@ -126,11 +141,7 @@ class Pipeline:
     async def _stage_limits(self, ctx: PipelineContext) -> None:
         await self._set_stage(ctx.job_id, JobStage.CHECKING_LIMITS)
         assert ctx.metadata is not None
-        # An administrator may have changed the limits since this process
-        # started, so read the effective values rather than the startup ones.
-        async with session_scope() as session:
-            settings = await effective_settings(session, self.settings)
-        enforce_limits(ctx.metadata, settings)
+        enforce_limits(ctx.metadata, ctx.settings or self.settings)
 
     async def _stage_download(self, ctx: PipelineContext) -> None:
         await self._set_stage(ctx.job_id, JobStage.DOWNLOADING)
@@ -159,8 +170,11 @@ class Pipeline:
         await self._set_stage(ctx.job_id, JobStage.TRANSCRIBING)
         assert ctx.audio_path is not None
 
-        provider = self.provider
-        language = ctx.language or self.settings.transcription_language
+        settings = ctx.settings or self.settings
+        provider = self.provider_for(settings)
+        # A language chosen for this batch wins; otherwise the standing choice
+        # from the Settings screen, which is the one people actually maintain.
+        language = ctx.language or settings.transcription_language
         cap = provider.max_audio_bytes
         size = ctx.audio_path.stat().st_size
 
@@ -261,6 +275,10 @@ class Pipeline:
                 logger.warning("Job %s has no video", job_id)
                 return
             ctx_seed = (job.video_id, video.canonical_url, video.source_url, job.language)
+            # Once, here, so every stage of this job sees one consistent set of
+            # values — including the model, language and vocabulary that decide
+            # what the transcript actually says.
+            live_settings = await effective_settings(session, self.settings)
 
         video_id, canonical_url, source_url, language = ctx_seed
         work = new_work_directory(job_id, self.settings)
@@ -271,6 +289,7 @@ class Pipeline:
             source_url=source_url,
             language=language,
             work=work,
+            settings=live_settings,
         )
 
         try:

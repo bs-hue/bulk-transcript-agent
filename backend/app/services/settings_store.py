@@ -25,6 +25,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings, get_settings
 from app.core.errors import AppError
 from app.db.models import AppSetting
+from app.services.transcription.languages import COMMON as LANGUAGES
+from app.services.transcription.languages import normalise as normalise_language
 
 logger = logging.getLogger(__name__)
 
@@ -90,21 +92,8 @@ DEFINITIONS: tuple[Definition, ...] = (
         "English. Automatic detection listens to a few seconds and often "
         "mistakes Hindi for a neighbouring language, then transcribes the "
         "whole video wrongly. Set it if your videos are usually one language.",
-        choices=("", "hi", "en", "mr", "gu", "bn", "ta", "te", "kn", "ml", "pa", "ur"),
-        choice_labels={
-            "": "Detect automatically",
-            "hi": "Hindi",
-            "en": "English",
-            "mr": "Marathi",
-            "gu": "Gujarati",
-            "bn": "Bengali",
-            "ta": "Tamil",
-            "te": "Telugu",
-            "kn": "Kannada",
-            "ml": "Malayalam",
-            "pa": "Punjabi",
-            "ur": "Urdu",
-        },
+        choices=("", *LANGUAGES),
+        choice_labels={"": "Detect automatically", **LANGUAGES},
         applies_to="jobs started from now on",
     ),
     Definition(
@@ -159,6 +148,13 @@ def _validate(definition: Definition, value: Any) -> str:
         return str(number)
 
     text = "" if value is None else str(value).strip()
+
+    # "Hindi" is what a person types, "hi" is what Whisper needs. Translating
+    # here means an older screen, an API client or a hand-edited value all end
+    # up storing something the transcriber will actually honour.
+    if definition.key == "transcription_language":
+        return normalise_language(text) or ""
+
     if definition.choices and text not in definition.choices:
         raise AppError(
             f"{definition.label} must be one of: {', '.join(definition.choices)}."

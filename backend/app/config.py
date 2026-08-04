@@ -78,6 +78,11 @@ class Settings(BaseSettings):
     #: Discourages the model from repeating itself. 1.0 is off; a little above
     #: stops the "yaa yaa yaa yaa" loops that Whisper falls into on Indic audio.
     faster_whisper_repetition_penalty: float = 1.1
+    #: How many windows of audio automatic detection listens to before deciding.
+    #: The library's default is one — a single 30-second window — so a Reel that
+    #: opens on music or an English word gets the whole video's language wrong.
+    #: Sampling several and taking the confident answer is far steadier.
+    faster_whisper_language_detection_segments: int = 4
 
     # --- Limits ---
     max_video_duration_seconds: int = 7200
@@ -123,6 +128,25 @@ class Settings(BaseSettings):
         if isinstance(value, str) and not value.strip():
             return None
         return value
+
+    @field_validator("transcription_language", mode="after")
+    @classmethod
+    def _language_as_a_code(cls, value: str | None) -> str | None:
+        """Accept "Hindi" here as well as in the app.
+
+        Whisper needs "hi", and treats anything it does not recognise as no
+        language at all — falling back to detection without a word of complaint.
+        Writing the language's own name into the settings file is the obvious
+        thing to do, so it has to work rather than silently do nothing.
+        """
+        # Imported here: the language table belongs to the transcription
+        # package, which imports config, and this avoids the cycle.
+        from app.services.transcription.languages import normalise
+
+        try:
+            return normalise(value)
+        except Exception:  # noqa: BLE001 — a bad value must not stop startup
+            return None
 
     @property
     def is_sqlite(self) -> bool:
