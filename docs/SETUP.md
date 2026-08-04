@@ -443,3 +443,33 @@ Transcribed 512s of audio in 210s (2.4x real time, model=small, cpu)
 Above 1× means faster than real time. That single number tells you what a batch
 will cost before you start it: at 2.4×, twenty 3-minute Reels take about 25
 minutes. If it reads below 1×, the model is too big for the machine.
+
+---
+
+## Checking which code is actually running
+
+Two things look identical from the outside: a fix that did not work, and a fix
+that was never loaded. This tells them apart.
+
+```bash
+docker compose exec api python -m app.cli doctor
+```
+
+The report names the model, the language and the vocabulary in force. If those
+do not match what the Settings screen shows, the container is running an older
+image — `git pull` then `docker compose up --build`, and note that `--build` is
+not optional after a pull.
+
+A faster version of the same question:
+
+```bash
+docker compose exec api python -c "import app.services.transcription.languages"
+```
+
+Silence means current code. `ModuleNotFoundError` means the image predates it.
+
+**The transcript screen answers this too.** Under the text it prints the
+provider and the language, like `faster-whisper · hi`. If a Hindi video reads
+`· en`, the language was detected wrongly and everything above it is the model
+spelling Hindi with an English alphabet — no amount of re-reading will improve
+it. Set the language and transcribe it again.
