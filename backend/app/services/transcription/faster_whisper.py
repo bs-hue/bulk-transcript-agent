@@ -11,6 +11,8 @@ model is downloaded once on first use (~150 MB for ``base``).
 from __future__ import annotations
 
 import logging
+import os
+import time
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -28,17 +30,71 @@ from app.services.transcription.base import (
 logger = logging.getLogger(__name__)
 
 
+def resolve_device(requested: str) -> str:
+    """Turn ``auto`` into the device actually present."""
+    if requested != "auto":
+        return requested
+    try:
+        import ctranslate2
+
+        if ctranslate2.get_cuda_device_count() > 0:
+            return "cuda"
+    except Exception:  # noqa: BLE001 — any failure here just means "no GPU"
+        pass
+    return "cpu"
+
+
+def resolve_compute_type(requested: str, device: str) -> str:
+    """Turn ``default`` into the fastest type that device handles well.
+
+    faster-whisper's own ``default`` is float32 on CPU. That is the slowest
+    option available and buys accuracy nobody can hear: int8 runs two to four
+    times faster on the same machine. On a GPU, float16 is the equivalent
+    choice. An explicit setting is always respected.
+    """
+    if requested != "default":
+        return requested
+    return "float16" if device == "cuda" else "int8"
+
+
+def resolve_cpu_threads(requested: int, concurrency: int) -> int:
+    """How many CPU cores one transcription may use.
+
+    Whisper will happily take every core. With two workers running, both take
+    every core, and they spend their time fighting each other rather than
+    transcribing — total throughput goes *down*. Splitting the machine between
+    them is slower per video and faster per batch, which is what bulk work
+    needs.
+    """
+    if requested > 0:
+        return requested
+    cores = os.cpu_count() or 4
+    return max(1, cores // max(1, concurrency))
+
+
 @lru_cache(maxsize=2)
-def _load_model(model_size: str, device: str, compute_type: str) -> Any:
+def _load_model(model_size: str, device: str, compute_type: str, cpu_threads: int) -> Any:
     """Load and cache the model.
 
     Model load is seconds-to-minutes and hundreds of MB of RAM; doing it per job
-    would dominate runtime, so it is cached for the process lifetime.
+    would dominate runtime, so it is cached for the process lifetime and shared
+    by every worker in it.
     """
     from faster_whisper import WhisperModel
 
-    logger.info("Loading faster-whisper model %s on %s", model_size, device)
-    return WhisperModel(model_size, device=device, compute_type=compute_type)
+    logger.info(
+        "Loading faster-whisper model %s on %s (%s, %d thread(s))",
+        model_size,
+        device,
+        compute_type,
+        cpu_threads,
+    )
+    return WhisperModel(
+        model_size,
+        device=device,
+        compute_type=compute_type,
+        cpu_threads=cpu_threads if device == "cpu" else 0,
+    )
 
 
 class FasterWhisperProvider(TranscriptionProvider):
@@ -61,18 +117,29 @@ class FasterWhisperProvider(TranscriptionProvider):
             ) from exc
 
     def _transcribe_sync(self, audio_path: Path, language: str | None) -> TranscriptionResult:
+        device = resolve_device(self.settings.faster_whisper_device)
         model = _load_model(
             self.settings.faster_whisper_model,
-            self.settings.faster_whisper_device,
-            self.settings.faster_whisper_compute_type,
+            device,
+            resolve_compute_type(self.settings.faster_whisper_compute_type, device),
+            resolve_cpu_threads(
+                self.settings.faster_whisper_cpu_threads, self.settings.worker_concurrency
+            ),
         )
+        started = time.monotonic()
         segment_iter, info = model.transcribe(
             str(audio_path),
             language=language,
             # VAD trims silence, which measurably improves accuracy on Reels
             # where the first second is often a musical sting.
             vad_filter=True,
-            beam_size=5,
+            beam_size=self.settings.faster_whisper_beam_size,
+            # Whisper normally feeds each segment its own previous output as
+            # context. When it mishears once — far more likely outside English —
+            # that error becomes the context for the next segment, and it can
+            # lock into repeating the same phrase for minutes. Turning this off
+            # costs a little coherence and removes the failure mode entirely.
+            condition_on_previous_text=False,
         )
 
         segments: list[TranscriptSegmentData] = []
@@ -87,6 +154,20 @@ class FasterWhisperProvider(TranscriptionProvider):
                     end=float(raw.end),
                     text=text,
                 )
+            )
+
+        # Logged so "is it fast enough?" has an answer from the machine itself
+        # rather than from a stopwatch. Above 1x means faster than real time.
+        audio_seconds = getattr(info, "duration", None)
+        elapsed = time.monotonic() - started
+        if audio_seconds and elapsed > 0:
+            logger.info(
+                "Transcribed %.0fs of audio in %.0fs (%.1fx real time, model=%s, %s)",
+                audio_seconds,
+                elapsed,
+                audio_seconds / elapsed,
+                self.settings.faster_whisper_model,
+                device,
             )
 
         return TranscriptionResult(

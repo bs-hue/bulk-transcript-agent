@@ -216,6 +216,7 @@ export interface SettingDefinition {
   minimum: number | null;
   maximum: number | null;
   choices: string[] | null;
+  choice_labels: Record<string, string> | null;
   applies_to: string;
   unit: "seconds" | "bytes" | "count" | null;
 }

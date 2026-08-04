@@ -246,3 +246,45 @@ async def test_an_admin_can_run_the_system_check_from_the_browser(admin_client) 
 
 async def test_a_member_cannot_run_the_system_check(client) -> None:
     assert (await client.get("/api/settings/system-check")).status_code == 403
+
+
+# --- transcription tuning ----------------------------------------------------
+
+
+def test_cpu_is_split_between_workers_not_fought_over() -> None:
+    """Two workers each grabbing every core is slower overall than each taking
+    half. Bulk throughput is what matters here, not one video's finish time."""
+    from app.services.transcription.faster_whisper import resolve_cpu_threads
+
+    assert resolve_cpu_threads(0, 1) >= 1
+    assert resolve_cpu_threads(0, 2) <= resolve_cpu_threads(0, 1)
+    # An explicit setting always wins over the automatic split.
+    assert resolve_cpu_threads(3, 8) == 3
+
+
+def test_the_default_precision_is_the_fast_one() -> None:
+    """faster-whisper's own default is float32 on CPU — the slowest option it
+    offers. Anything explicit is passed through untouched."""
+    from app.services.transcription.faster_whisper import resolve_compute_type
+
+    assert resolve_compute_type("default", "cpu") == "int8"
+    assert resolve_compute_type("default", "cuda") == "float16"
+    assert resolve_compute_type("float32", "cpu") == "float32"
+
+
+async def test_hindi_is_offered_by_name_not_by_code(client) -> None:
+    """A dropdown listing 'hi' helps nobody choose Hindi."""
+    payload = (await client.get("/api/settings")).json()
+    language = [d for d in payload["definitions"] if d["key"] == "transcription_language"][0]
+    assert "hi" in language["choices"]
+    assert language["choice_labels"]["hi"] == "Hindi"
+    assert language["choice_labels"][""] == "Detect automatically"
+    # Every offered choice must be nameable, or the dropdown shows a raw code.
+    assert set(language["choices"]) <= set(language["choice_labels"])
+
+
+async def test_the_model_choices_say_what_they_cost(client) -> None:
+    payload = (await client.get("/api/settings")).json()
+    model = [d for d in payload["definitions"] if d["key"] == "faster_whisper_model"][0]
+    assert set(model["choices"]) <= set(model["choice_labels"])
+    assert "Hindi" in model["help"] or "Indian" in model["help"]

@@ -43,6 +43,9 @@ class Definition:
     minimum: int | None = None
     maximum: int | None = None
     choices: tuple[str, ...] | None = None
+    #: Human wording for each choice. A dropdown offering "hi" helps nobody;
+    #: one offering "Hindi" does. Absent means the choice is already readable.
+    choice_labels: dict[str, str] | None = None
     #: Whether changing it affects work already done, or only future jobs.
     applies_to: str = "future jobs"
     unit: Unit | None = None
@@ -83,17 +86,42 @@ DEFINITIONS: tuple[Definition, ...] = (
         key="transcription_language",
         kind="str",
         label="Spoken language",
-        help="Leave blank to detect automatically. Setting it is slightly more "
-        "accurate when you know the language in advance.",
+        help="Naming the language is the single biggest accuracy win outside "
+        "English. Automatic detection listens to a few seconds and often "
+        "mistakes Hindi for a neighbouring language, then transcribes the "
+        "whole video wrongly. Set it if your videos are usually one language.",
+        choices=("", "hi", "en", "mr", "gu", "bn", "ta", "te", "kn", "ml", "pa", "ur"),
+        choice_labels={
+            "": "Detect automatically",
+            "hi": "Hindi",
+            "en": "English",
+            "mr": "Marathi",
+            "gu": "Gujarati",
+            "bn": "Bengali",
+            "ta": "Tamil",
+            "te": "Telugu",
+            "kn": "Kannada",
+            "ml": "Malayalam",
+            "pa": "Punjabi",
+            "ur": "Urdu",
+        },
         applies_to="jobs started from now on",
     ),
     Definition(
         key="faster_whisper_model",
         kind="str",
         label="Accuracy",
-        help="Larger models are more accurate and slower. The model downloads "
-        "once, the first time it is used.",
+        help="Bigger models are more accurate and slower, and download once on "
+        "first use. For Hindi and other Indian languages, anything below "
+        "'small' produces text you cannot trust.",
         choices=("tiny", "base", "small", "medium", "large-v3"),
+        choice_labels={
+            "tiny": "Tiny — fastest, English only, rough",
+            "base": "Base — fast, fine for clear English, weak on Hindi",
+            "small": "Small — the sensible default for Indian languages",
+            "medium": "Medium — noticeably better Hindi, about 2× slower",
+            "large-v3": "Large — best available, needs a strong machine or a GPU",
+        },
         applies_to="jobs started from now on",
     ),
 )

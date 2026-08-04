@@ -287,6 +287,7 @@ class SettingDefinition(BaseModel):
     minimum: int | None = None
     maximum: int | None = None
     choices: list[str] | None = None
+    choice_labels: dict[str, str] | None = None
     applies_to: str
     #: What the number means, so the UI can show "2 hours" beside "7200".
     unit: Literal["seconds", "bytes", "count"] | None = None

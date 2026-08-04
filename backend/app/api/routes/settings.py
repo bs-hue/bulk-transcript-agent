@@ -33,6 +33,7 @@ def _definitions() -> list[SettingDefinition]:
             minimum=d.minimum,
             maximum=d.maximum,
             choices=list(d.choices) if d.choices else None,
+            choice_labels=dict(d.choice_labels) if d.choice_labels else None,
             applies_to=d.applies_to,
             unit=d.unit,
         )

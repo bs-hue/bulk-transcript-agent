@@ -56,9 +56,21 @@ class Settings(BaseSettings):
     # here that could send audio to a third party or incur a charge.
     transcription_provider: str = "faster_whisper"
     transcription_language: str | None = None
-    faster_whisper_model: str = "base"
+    # `small` rather than `base`: on English `base` is adequate, but on Hindi and
+    # other Indic languages it is close to unusable — roughly half the words come
+    # back wrong. `small` is the smallest model that produces work anyone would
+    # actually use for those languages, and is the honest default for an agency
+    # researching Indian content.
+    faster_whisper_model: str = "small"
     faster_whisper_device: str = "auto"
+    # "default" means float32 on CPU, which is two to four times slower than int8
+    # for a barely measurable accuracy difference. Resolved at load time — see
+    # services/transcription/faster_whisper.py.
     faster_whisper_compute_type: str = "default"
+    #: 0 lets the provider divide the machine's cores between the workers.
+    faster_whisper_cpu_threads: int = 0
+    #: Higher searches more alternatives: slower, slightly more accurate.
+    faster_whisper_beam_size: int = 5
 
     # --- Limits ---
     max_video_duration_seconds: int = 7200

@@ -20,6 +20,10 @@ import { describeSetting } from "@/lib/format";
 import type { SettingsPayload, SystemCheck } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+/** Radix refuses an empty string as a Select value, but "no language chosen" is
+ *  genuinely empty on the server. This stands in for it inside the dropdown. */
+const AUTO = "__auto__";
+
 export function SettingsPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
@@ -194,16 +198,18 @@ function SystemSection() {
 
               {def.choices ? (
                 <Select
-                  value={draft[def.key] ?? ""}
-                  onValueChange={(value) => setDraft({ ...draft, [def.key]: value })}
+                  value={draft[def.key] || AUTO}
+                  onValueChange={(value) =>
+                    setDraft({ ...draft, [def.key]: value === AUTO ? "" : value })
+                  }
                 >
                   <SelectTrigger id={def.key}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {def.choices.map((choice) => (
-                      <SelectItem key={choice} value={choice}>
-                        {choice}
+                      <SelectItem key={choice} value={choice || AUTO}>
+                        {def.choice_labels?.[choice] ?? choice}
                       </SelectItem>
                     ))}
                   </SelectContent>

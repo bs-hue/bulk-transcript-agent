@@ -350,3 +350,71 @@ one-line settings change, not a rebuild — that was planned for.
   [`TECHNICAL_ARCHITECTURE.md`](TECHNICAL_ARCHITECTURE.md)
 - **Connecting other software to it** → [`docs/API_SPECIFICATION.md`](API_SPECIFICATION.md), or the
   self-documenting page at http://localhost:8000/docs while it's running
+
+---
+
+## Getting good results in Hindi and other Indian languages
+
+Whisper is multilingual, but its accuracy varies enormously by model size, and
+the gap is far wider outside English. If the Hindi coming back looks like
+nonsense, it is almost always one of these two settings — not the audio.
+
+**1. Name the language.** Go to **Settings → System → Spoken language** and pick
+**Hindi**. Automatic detection listens to a few seconds only; on a Reel that
+opens with music or an English word, it regularly guesses Urdu, Nepali or
+Marathi, and then transcribes the entire video through the wrong language.
+Naming it removes that failure completely.
+
+**2. Use a big enough model.** **Settings → System → Accuracy**:
+
+| Model | Hindi quality | Speed on a typical laptop |
+|---|---|---|
+| `tiny`, `base` | Not usable — roughly half the words wrong | Fastest |
+| `small` | Usable. The realistic minimum for Hindi | ~2× slower than base |
+| `medium` | Clearly better; handles Hinglish and accents | ~2× slower than small |
+| `large-v3` | Best available | Needs a strong machine or an NVIDIA GPU |
+
+Start at `small`. If the output is close but not right, move to `medium`. Each
+model downloads once, the first time you use it.
+
+**Hinglish** — Hindi with English words mixed in — is normal in this content and
+Whisper handles it, but it needs `medium` or better to do it well. Set the
+language to Hindi even for Hinglish; the English words still come through.
+
+---
+
+## Making bulk transcription faster
+
+Transcription runs on your own machine, so speed is bounded by that machine.
+These are the levers, in order of how much they matter.
+
+**1. An NVIDIA GPU changes everything else.** With `FASTER_WHISPER_DEVICE=auto`
+a GPU is found and used automatically, and transcription becomes roughly ten to
+thirty times faster. If a batch of 20 videos is a regular job, one machine with
+a GPU is worth more than every other tuning option combined.
+
+**2. Match workers to cores.** `WORKER_CONCURRENCY` is how many videos process
+at once. The app now divides the CPU between them automatically, so two workers
+take half the machine each rather than fighting over all of it. As a rule:
+
+| Machine | WORKER_CONCURRENCY |
+|---|---|
+| 4 cores | 1 |
+| 8 cores | 2 |
+| 16 cores | 3–4 |
+
+More workers than that makes a batch slower, not faster.
+
+**3. Use the smallest model that is good enough.** `medium` is roughly four
+times slower than `small`. If your English content is clear, `small` is plenty
+for it — and you can change the setting between batches.
+
+**4. Watch what it actually does.** Every transcription logs its real speed:
+
+```
+Transcribed 512s of audio in 210s (2.4x real time, model=small, cpu)
+```
+
+Above 1× means faster than real time. That single number tells you what a batch
+will cost before you start it: at 2.4×, twenty 3-minute Reels take about 25
+minutes. If it reads below 1×, the model is too big for the machine.
