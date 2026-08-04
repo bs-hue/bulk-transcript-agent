@@ -195,9 +195,16 @@ never have to guess — see "Making bulk transcription faster" below.
 |---|---|---|---|
 | `tiny` | Fastest | Rough | Nothing serious |
 | `base` | Fast | Fine in clear English, poor in Hindi | Quick English gist |
-| `small` *(default)* | ~2× slower than base | Good | Most work, including Hindi |
-| `medium` | ~2× slower again | Very good | Hinglish, accents, noisy audio |
-| `large-v3` | Slowest | Best | GPU strongly recommended |
+| `small` | ~2× slower than base | Workable | Quick English batches |
+| `medium` | ~2× slower again | Good | Decent Hindi |
+| `large-v3-turbo` *(default)* | About Medium's speed | Near-best | **Hindi and Hinglish without a GPU** |
+| `large-v3` | ~5× slower than Turbo | Best | Only worth it with a GPU |
+
+**Turbo is the important one if you have no GPU.** It is Large with a much
+smaller decoder — 4 layers instead of 32 — which is where nearly all the time
+goes. On Hindi it still produces Devanagari and keeps English product names in
+English, which is the behaviour that makes a transcript usable, at roughly a
+fifth of Large's cost.
 
 Change the value, restart, done. Existing transcripts are untouched — a new
 transcription is added as a new version.

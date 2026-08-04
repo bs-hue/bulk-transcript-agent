@@ -113,13 +113,16 @@ DEFINITIONS: tuple[Definition, ...] = (
         help="Bigger models are more accurate and slower, and download once on "
         "first use. For Hindi and other Indian languages, anything below "
         "'small' produces text you cannot trust.",
-        choices=("tiny", "base", "small", "medium", "large-v3"),
+        choices=("tiny", "base", "small", "medium", "large-v3-turbo", "large-v3"),
         choice_labels={
             "tiny": "Tiny — fastest, English only, rough",
             "base": "Base — fast, fine for clear English, weak on Hindi",
-            "small": "Small — the sensible default for Indian languages",
-            "medium": "Medium — noticeably better Hindi, about 2× slower",
-            "large-v3": "Large — best available, needs a strong machine or a GPU",
+            "small": "Small — workable Hindi, quick",
+            "medium": "Medium — good Hindi, about 2× slower than small",
+            "large-v3-turbo": (
+                "Turbo — near-Large quality at roughly Medium speed (recommended)"
+            ),
+            "large-v3": "Large — best available, and about 5× slower than Turbo",
         },
         applies_to="jobs started from now on",
     ),

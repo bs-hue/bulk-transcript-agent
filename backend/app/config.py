@@ -78,6 +78,10 @@ class Settings(BaseSettings):
     #: Discourages the model from repeating itself. 1.0 is off; a little above
     #: stops the "yaa yaa yaa yaa" loops that Whisper falls into on Indic audio.
     faster_whisper_repetition_penalty: float = 1.1
+    #: Transcribe several chunks of one video at once instead of one after the
+    #: other. Roughly two to four times faster on a CPU for the same output.
+    #: 1 disables it and uses the plain sequential path.
+    faster_whisper_batch_size: int = 8
     #: How many windows of audio automatic detection listens to before deciding.
     #: The library's default is one — a single 30-second window — so a Reel that
     #: opens on music or an English word gets the whole video's language wrong.

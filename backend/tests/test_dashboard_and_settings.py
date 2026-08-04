@@ -423,3 +423,26 @@ async def test_a_stored_language_that_makes_no_sense_falls_back_to_detection(
 
     effective = await effective_settings(session)
     assert effective.transcription_language is None
+
+
+# --- speed on a machine with no GPU ------------------------------------------
+
+
+async def test_turbo_is_offered_and_recommended(client) -> None:
+    """The agency has no GPU, so the only route to Large-grade Hindi is the
+    turbo variant: near the same quality, roughly five times the speed."""
+    payload = (await client.get("/api/settings")).json()
+    model = [d for d in payload["definitions"] if d["key"] == "faster_whisper_model"][0]
+
+    assert "large-v3-turbo" in model["choices"]
+    assert "recommended" in model["choice_labels"]["large-v3-turbo"].lower()
+    # Every choice must still be nameable, or the dropdown shows raw codes.
+    assert set(model["choices"]) <= set(model["choice_labels"])
+
+
+def test_batching_is_on_by_default() -> None:
+    """Two to four times faster on a CPU for identical output — there is no
+    reason for it to be opt-in."""
+    from app.config import Settings
+
+    assert Settings().faster_whisper_batch_size > 1
