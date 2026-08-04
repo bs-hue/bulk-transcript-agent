@@ -140,6 +140,10 @@ class FasterWhisperProvider(TranscriptionProvider):
             # lock into repeating the same phrase for minutes. Turning this off
             # costs a little coherence and removes the failure mode entirely.
             condition_on_previous_text=False,
+            # A second, independent guard against the same loop.
+            repetition_penalty=self.settings.faster_whisper_repetition_penalty,
+            # Words the model would otherwise have to guess from sound alone.
+            hotwords=(self.settings.transcription_vocabulary or None),
         )
 
         segments: list[TranscriptSegmentData] = []

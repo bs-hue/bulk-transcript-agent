@@ -288,3 +288,24 @@ async def test_the_model_choices_say_what_they_cost(client) -> None:
     model = [d for d in payload["definitions"] if d["key"] == "faster_whisper_model"][0]
     assert set(model["choices"]) <= set(model["choice_labels"])
     assert "Hindi" in model["help"] or "Indian" in model["help"]
+
+
+async def test_domain_words_can_be_declared_without_touching_a_file(
+    admin_client,
+) -> None:
+    """An agency's jargon changes per client. Whisper guesses unknown words from
+    sound, so the list has to be editable by the people who know it."""
+    words = "black obsidian, tiger eye, rudraksha, Vastu"
+    response = await admin_client.patch(
+        "/api/settings", json={"values": {"transcription_vocabulary": words}}
+    )
+    assert response.status_code == 200
+    assert response.json()["values"]["transcription_vocabulary"] == words
+
+
+def test_repetition_is_penalised_by_default() -> None:
+    """Whisper locks into "yaa yaa yaa" loops on Indic audio. Two independent
+    guards: no previous-text conditioning, and a repetition penalty above 1."""
+    from app.config import Settings
+
+    assert Settings().faster_whisper_repetition_penalty > 1.0

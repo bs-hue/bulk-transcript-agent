@@ -385,6 +385,27 @@ model downloads once, the first time you use it.
 Whisper handles it, but it needs `medium` or better to do it well. Set the
 language to Hindi even for Hinglish; the English words still come through.
 
+**3. Tell it the words you use.** **Settings → System → Words to expect.**
+Whisper works from sound alone, so any word it has never met comes out as
+whatever it sounds nearest to — which is how "black obsidian" becomes
+"abheech", and why product and brand names are usually the worst-transcribed
+part of a marketing video. List them, comma separated:
+
+```
+black obsidian, tiger eye, rudraksha, Vastu, kundali, evil eye, bracelet
+```
+
+Change it per client whenever the vocabulary changes. It applies to the next
+job, with no restart.
+
+**A note on script.** With the language set to Hindi, transcripts come back in
+**Devanagari** (देवनागरी), not romanised Hinglish. That is Whisper working
+correctly — Devanagari is what it is trained to produce for Hindi, and it is
+substantially more accurate than any romanisation. If a transcript comes back
+in Latin letters that read like garbled Hindi, that is the signature of the
+language *not* being set: the model has been forced to spell Hindi sounds using
+another language's alphabet.
+
 ---
 
 ## Making bulk transcription faster

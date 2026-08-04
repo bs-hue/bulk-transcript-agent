@@ -108,6 +108,16 @@ DEFINITIONS: tuple[Definition, ...] = (
         applies_to="jobs started from now on",
     ),
     Definition(
+        key="transcription_vocabulary",
+        kind="str",
+        label="Words to expect",
+        help="Brand names, product names and jargon your videos use, separated "
+        "by commas. The model works from sound alone, so a word it has never "
+        "met becomes whatever it sounds nearest to — 'black obsidian' turns "
+        "into nonsense. Naming them in advance fixes precisely that.",
+        applies_to="jobs started from now on",
+    ),
+    Definition(
         key="faster_whisper_model",
         kind="str",
         label="Accuracy",

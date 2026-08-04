@@ -71,6 +71,13 @@ class Settings(BaseSettings):
     faster_whisper_cpu_threads: int = 0
     #: Higher searches more alternatives: slower, slightly more accurate.
     faster_whisper_beam_size: int = 5
+    #: Words the model is told to expect — brand names, product names, jargon.
+    #: Whisper guesses from sound alone, so an unfamiliar word becomes whatever
+    #: it sounds nearest to. Naming them in advance fixes exactly that.
+    transcription_vocabulary: str | None = None
+    #: Discourages the model from repeating itself. 1.0 is off; a little above
+    #: stops the "yaa yaa yaa yaa" loops that Whisper falls into on Indic audio.
+    faster_whisper_repetition_penalty: float = 1.1
 
     # --- Limits ---
     max_video_duration_seconds: int = 7200
