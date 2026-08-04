@@ -396,3 +396,30 @@ def test_a_language_name_in_the_env_file_also_works() -> None:
     from app.config import Settings
 
     assert Settings(transcription_language="Hindi").transcription_language == "hi"
+
+
+async def test_a_language_stored_before_validation_existed_is_healed(session) -> None:
+    """A real install had "Hindi" written into the database by an earlier build
+    with a free-text box. Validating only on save left it there, failing every
+    job. Reading normalises too, so the bad row fixes itself."""
+    from app.db.models import AppSetting
+
+    session.add(AppSetting(key="transcription_language", value="Hindi"))
+    await session.commit()
+
+    effective = await effective_settings(session)
+    assert effective.transcription_language == "hi"
+
+
+async def test_a_stored_language_that_makes_no_sense_falls_back_to_detection(
+    session,
+) -> None:
+    """Nonsense must not fail every job forever — detection is a working
+    answer, and the warning says what happened."""
+    from app.db.models import AppSetting
+
+    session.add(AppSetting(key="transcription_language", value="Klingon"))
+    await session.commit()
+
+    effective = await effective_settings(session)
+    assert effective.transcription_language is None

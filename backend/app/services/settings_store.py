@@ -131,6 +131,20 @@ _BY_KEY = {definition.key: definition for definition in DEFINITIONS}
 def _coerce(definition: Definition, raw: str) -> Any:
     if definition.kind == "int":
         return int(raw)
+
+    # Values written before this key was validated are still in the database.
+    # Normalising on the way out as well as the way in heals them in place,
+    # rather than failing every job until somebody re-saves the screen.
+    if definition.key == "transcription_language":
+        try:
+            return normalise_language(raw)
+        except AppError:
+            logger.warning(
+                "Stored language %r is not one this can transcribe; detecting instead",
+                raw,
+            )
+            return None
+
     return raw or None
 
 
