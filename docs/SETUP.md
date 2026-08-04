@@ -124,7 +124,12 @@ Anything that says `FAIL` comes with a specific instruction for fixing it.
 Go to **http://localhost:3000** in a browser and sign in with the email and
 password you put in `.env`.
 
-You should land on "Add videos to research". That's it — you're running.
+You land on the **Dashboard**. It will be empty — no research yet — with a button
+to add your first videos. That's it, you're running.
+
+If you skipped Step 5, you can run the same check from inside the app instead:
+**Settings → System check → Full check, with transcription**. Same result, no
+terminal.
 
 To stop it: press `Ctrl+C` in the first terminal window.
 
