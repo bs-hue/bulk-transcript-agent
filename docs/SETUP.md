@@ -480,3 +480,81 @@ provider and the language, like `faster-whisper · hi`. If a Hindi video reads
 `· en`, the language was detected wrongly and everything above it is the model
 spelling Hindi with an English alphabet — no amount of re-reading will improve
 it. Set the language and transcribe it again.
+
+---
+
+## Using Sarvam AI instead of local transcription
+
+Whisper is trained overwhelmingly on English. Getting good Hindi out of it needs
+the largest model, and that model is slow on a machine without a graphics card.
+**Saarika**, from Sarvam AI, is built for Indian languages: better on Hindi and
+Hinglish, and it finishes in seconds because the work happens on their hardware.
+
+**The trade-off, stated plainly:** the audio is uploaded to a third party. Your
+original requirement was that no research leaves your network. For competitor
+reels that are already public on Instagram this is likely fine. For anything a
+client gave you in confidence, it is not. The local engine stays installed, and
+switching back is one word.
+
+### Turning it on
+
+1. Create a free account at **sarvam.ai** and generate an API key.
+2. In `.env`:
+
+```
+TRANSCRIPTION_PROVIDER=sarvam
+SARVAM_API_KEY=your-key-here
+```
+
+3. Restart: `docker compose up`
+
+### Checking which one you are on
+
+```bash
+docker compose exec api python -m app.cli doctor
+```
+
+The report now names it outright:
+
+```
+  [OK  ] Where audio is processed   faster_whisper — on this machine.
+                                    Nothing is uploaded and nothing is charged.
+```
+
+or, with Sarvam configured:
+
+```
+  [WARN] Where audio is processed   sarvam — audio is uploaded to a third party
+                                    for transcription.
+```
+
+That second line is a warning rather than an error, because it is a legitimate
+choice — but nobody should discover it by reading a configuration file.
+
+### What changes, and what does not
+
+| | Local | Sarvam |
+|---|---|---|
+| Speed for 100 reels | 25–40 min | Minutes |
+| Hindi and Hinglish | Good with `large-v3-turbo` | Purpose-built |
+| Cost | Nothing, ever | Free allowance, then per-minute |
+| Audio leaves your network | No | **Yes** |
+| Server needed | 8 vCPU for comfort | The cheapest VPS will do |
+| Works with no internet | Yes | No |
+
+Everything else is identical — the same screens, the same search, the same seven
+export formats. Only the engine changes.
+
+### Languages
+
+Saarika covers Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi,
+Odia, Punjabi, Tamil and Telugu. **It has no Urdu**; if the spoken language is
+set to Urdu it will detect instead of failing. The local engine handles Urdu, so
+that is a reason to keep it for those videos.
+
+### If it stops working mid-batch
+
+Rate limits and expired free allowances surface as a failed job with a plain
+message, and the queue retries it. If a whole batch fails, switch
+`TRANSCRIPTION_PROVIDER` back to `faster_whisper` and re-run — the videos are
+already downloaded and the research is not lost.

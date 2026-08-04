@@ -147,7 +147,10 @@ async def test_large_audio_is_chunked_and_stitched(
     # Two chunks x three stub segments, re-indexed and offset onto one timeline.
     assert len(segments) == 6
     assert [segment.index for segment in segments] == [0, 1, 2, 3, 4, 5]
-    assert segments[3].start > segments[2].start
+    # The point of stitching: one rising timeline, not two restarting at zero.
+    starts = [segment.start for segment in segments]
+    assert starts == sorted(starts)
+    assert segments[-1].start > segments[0].start
 
 
 async def test_transcript_is_searchable_immediately(

@@ -13,12 +13,16 @@ from app.services.transcription.base import (
     merge_results,
 )
 from app.services.transcription.faster_whisper import FasterWhisperProvider
+from app.services.transcription.sarvam import SarvamProvider
 from app.services.transcription.stub import StubProvider
 
-# Every provider here is free and runs locally. Adding a paid one would mean
-# adding a file — see docs/TECH-STACK.md for why Version 1 does not.
+#: Providers that never send audio anywhere. The default is one of these, and
+#: the system check reports loudly when the configured provider is not.
+LOCAL_PROVIDERS = frozenset({FasterWhisperProvider.name, StubProvider.name})
+
 _FACTORIES: dict[str, Callable[[Settings], TranscriptionProvider]] = {
     FasterWhisperProvider.name: FasterWhisperProvider,
+    SarvamProvider.name: SarvamProvider,
     StubProvider.name: lambda _settings: StubProvider(),
 }
 
@@ -52,6 +56,7 @@ def reset_provider_cache() -> None:
 
 
 __all__ = [
+    "LOCAL_PROVIDERS",
     "TranscriptSegmentData",
     "TranscriptionProvider",
     "TranscriptionResult",

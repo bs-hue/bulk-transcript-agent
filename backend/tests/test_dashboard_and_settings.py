@@ -240,7 +240,7 @@ async def test_an_admin_can_run_the_system_check_from_the_browser(admin_client) 
     payload = (await admin_client.get("/api/settings/system-check")).json()
     names = {r["name"] for r in payload["results"]}
     assert "Database" in names
-    assert "No paid services" in names
+    assert "Where audio is processed" in names
     assert payload["text"].startswith("\nContent Research Hub")
 
 

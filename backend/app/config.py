@@ -52,8 +52,11 @@ class Settings(BaseSettings):
     bootstrap_admin_password: str | None = None
 
     # --- Transcription ---
-    # Local faster-whisper only. Version 1 uses no paid API: there is no setting
-    # here that could send audio to a third party or incur a charge.
+    # `faster_whisper` transcribes on this machine: free, private, bounded by
+    # the hardware. `sarvam` sends the audio to Sarvam AI, which is built for
+    # Indian languages and far faster, but is a third party and costs money
+    # beyond its free allowance. Local remains the default; choosing otherwise
+    # is a deliberate act with a documented trade-off.
     transcription_provider: str = "faster_whisper"
     transcription_language: str | None = None
     # `small` rather than `base`: on English `base` is adequate, but on Hindi and
@@ -82,6 +85,14 @@ class Settings(BaseSettings):
     #: other. Roughly two to four times faster on a CPU for the same output.
     #: 1 disables it and uses the plain sequential path.
     faster_whisper_batch_size: int = 8
+    # --- Sarvam AI (only used when transcription_provider = "sarvam") ---
+    sarvam_api_key: str | None = None
+    sarvam_model: str = "saarika:v2.5"
+    #: Longest clip sent in one request. Longer audio is split by the pipeline
+    #: and stitched back together, so this is a request limit, not a video one.
+    sarvam_max_audio_seconds: int = 30
+    sarvam_timeout_seconds: float = 120.0
+
     #: How many windows of audio automatic detection listens to before deciding.
     #: The library's default is one — a single 30-second window — so a Reel that
     #: opens on music or an English word gets the whole video's language wrong.

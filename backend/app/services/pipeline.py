@@ -184,7 +184,9 @@ class Pipeline:
 
         # Too large for the provider: split, transcribe each part, and stitch the
         # timestamps back onto the original timeline.
-        chunk_seconds = max(60, int(cap * 0.9 / _BYTES_PER_AUDIO_SECOND))
+        # Floor of 10s, not 60: a hosted provider's per-request limit can be
+        # shorter than a minute, and a chunk larger than the cap is refused.
+        chunk_seconds = max(10, int(cap * 0.9 / _BYTES_PER_AUDIO_SECOND))
         chunks = await self.media.split_audio(ctx.audio_path, chunk_seconds)
         logger.info("Audio is %d bytes; transcribing in %d chunks", size, len(chunks))
 
