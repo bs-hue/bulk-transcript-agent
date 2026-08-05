@@ -26,7 +26,9 @@ _FACTORIES: dict[str, Callable[[Settings], TranscriptionProvider]] = {
     StubProvider.name: lambda _settings: StubProvider(),
 }
 
-_cache: dict[str, TranscriptionProvider] = {}
+#: Providers a person may choose from the Settings screen. `stub` exists only
+#: for tests and would produce nonsense in the app.
+SELECTABLE_PROVIDERS = (FasterWhisperProvider.name, SarvamProvider.name)
 
 
 def available_providers() -> list[str]:
@@ -45,18 +47,24 @@ def get_transcription_provider(settings: Settings | None = None) -> Transcriptio
             f"Available: {', '.join(available_providers())}."
         )
 
-    if name not in _cache:
-        _cache[name] = factory(settings)
-    return _cache[name]
+    # Deliberately NOT cached by name. Instances hold the settings they were
+    # built with, so a cached one silently ignores every later change — which is
+    # how a model chosen on the Settings screen went unused for a whole day.
+    # Construction is trivial; the expensive part, loading the speech model, is
+    # cached separately and keyed on the values that actually matter.
+    return factory(settings)
 
 
 def reset_provider_cache() -> None:
-    """Drop cached instances. Used by tests that change configuration."""
-    _cache.clear()
+    """Drop the loaded speech model. Used by tests that change configuration."""
+    from app.services.transcription.faster_whisper import _load_model
+
+    _load_model.cache_clear()
 
 
 __all__ = [
     "LOCAL_PROVIDERS",
+    "SELECTABLE_PROVIDERS",
     "TranscriptSegmentData",
     "TranscriptionProvider",
     "TranscriptionResult",

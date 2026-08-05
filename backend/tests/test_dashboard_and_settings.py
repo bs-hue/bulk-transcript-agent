@@ -446,3 +446,63 @@ def test_batching_is_on_by_default() -> None:
     from app.config import Settings
 
     assert Settings().faster_whisper_batch_size > 1
+
+
+# --- switching engine from the screen ----------------------------------------
+
+
+async def test_the_engine_can_be_switched_without_a_restart(session) -> None:
+    """The reason this is a setting rather than a second copy of the project:
+    put the same reel through both engines and compare, in one app.
+
+    This is also the regression test for a real bug — providers were cached by
+    name, so the second call returned the first engine no matter what the screen
+    said.
+    """
+    from app.services.transcription import get_transcription_provider
+
+    await update_settings(session, {"transcription_provider": "faster_whisper"})
+    first = get_transcription_provider(await effective_settings(session))
+    assert first.name == "faster_whisper"
+
+    await update_settings(session, {"transcription_provider": "sarvam"})
+    second = get_transcription_provider(await effective_settings(session))
+    assert second.name == "sarvam"
+
+
+async def test_a_changed_model_reaches_a_freshly_built_engine(session) -> None:
+    """The other half of the same bug: a cached provider kept the settings it
+    was born with, so choosing a bigger model changed nothing."""
+    from app.services.transcription import get_transcription_provider
+
+    await update_settings(
+        session, {"transcription_provider": "faster_whisper", "faster_whisper_model": "small"}
+    )
+    assert get_transcription_provider(await effective_settings(session)).model_name == "small"
+
+    await update_settings(session, {"faster_whisper_model": "large-v3-turbo"})
+    provider = get_transcription_provider(await effective_settings(session))
+    assert provider.model_name == "large-v3-turbo"
+
+
+async def test_only_real_engines_are_offered(client) -> None:
+    payload = (await client.get("/api/settings")).json()
+    engine = [d for d in payload["definitions"] if d["key"] == "transcription_provider"][0]
+
+    assert set(engine["choices"]) == {"faster_whisper", "sarvam"}
+    assert "stub" not in engine["choices"]  # a test fixture, not a choice
+    # The label has to warn about the upload; the help alone is too easy to skip.
+    assert "uploaded" in engine["choice_labels"]["sarvam"]
+
+
+async def test_switching_engine_is_admin_only(client) -> None:
+    """It changes where client audio goes. Not a member's decision."""
+    response = await client.patch(
+        "/api/settings", json={"values": {"transcription_provider": "sarvam"}}
+    )
+    assert response.status_code == 403
+
+
+async def test_an_invented_engine_is_refused(session) -> None:
+    with pytest.raises(AppError):
+        await update_settings(session, {"transcription_provider": "chatgpt"})

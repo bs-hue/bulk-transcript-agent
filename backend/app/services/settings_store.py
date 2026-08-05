@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings, get_settings
 from app.core.errors import AppError
 from app.db.models import AppSetting
+from app.services.transcription import SELECTABLE_PROVIDERS
 from app.services.transcription.languages import COMMON as LANGUAGES
 from app.services.transcription.languages import normalise as normalise_language
 
@@ -83,6 +84,21 @@ DEFINITIONS: tuple[Definition, ...] = (
         maximum=500,
         applies_to="the next submission",
         unit="count",
+    ),
+    Definition(
+        key="transcription_provider",
+        kind="str",
+        label="Transcription engine",
+        help="Where the speech is turned into text. On this machine is free and "
+        "private but limited by the hardware. Sarvam AI is built for Indian "
+        "languages and much faster — and it uploads the audio to a third "
+        "party, so it needs an API key set by whoever installed this.",
+        choices=SELECTABLE_PROVIDERS,
+        choice_labels={
+            "faster_whisper": "On this machine — free, private, slower",
+            "sarvam": "Sarvam AI — faster and better Hindi, audio is uploaded",
+        },
+        applies_to="jobs started from now on",
     ),
     Definition(
         key="transcription_language",
