@@ -43,7 +43,14 @@ async def create_user(
     password: str,
     full_name: str | None = None,
     role: str = UserRole.MEMBER.value,
+    approved: bool = True,
 ) -> User:
+    """Create an account.
+
+    ``approved`` defaults to true because this path is an administrator adding
+    somebody deliberately — asking them to then approve their own invitation
+    would be pure ceremony. Self-service sign-up goes through ``register``.
+    """
     email = normalise_email(email)
     if not email or "@" not in email:
         raise AppError("A valid email address is required.")
@@ -57,9 +64,53 @@ async def create_user(
         full_name=(full_name or "").strip() or None,
         hashed_password=hash_password(password),
         role=role,
+        approved_at=datetime.now(UTC) if approved else None,
     )
     session.add(user)
     await session.flush()
+    return user
+
+
+class RegistrationClosedError(AppError):
+    code = "registration_closed"
+    status_code = 403
+
+
+async def register(
+    session: AsyncSession,
+    *,
+    email: str,
+    password: str,
+    full_name: str | None = None,
+    settings: Settings | None = None,
+) -> User:
+    """Create an account from the public sign-up form.
+
+    Always a member, never an admin — the endpoint is unauthenticated, so
+    honouring a role from the request would be a privilege-escalation hole.
+    """
+    settings = settings or get_settings()
+    mode = settings.registration_mode
+    if mode == "closed":
+        raise RegistrationClosedError(
+            "This service is invitation-only. Ask an administrator for an account."
+        )
+
+    return await create_user(
+        session,
+        email=email,
+        password=password,
+        full_name=full_name,
+        role=UserRole.MEMBER.value,
+        approved=(mode == "open"),
+    )
+
+
+async def approve(session: AsyncSession, user: User) -> User:
+    """Let a waiting account in. Re-approving an approved account is a no-op."""
+    if user.approved_at is None:
+        user.approved_at = datetime.now(UTC)
+        session.add(user)
     return user
 
 
@@ -74,6 +125,13 @@ async def authenticate(session: AsyncSession, email: str, password: str) -> User
         raise AuthError("Incorrect email or password.")
     if not user.is_active:
         raise AuthError("This account has been deactivated.")
+    # Told apart from deactivation on purpose. "Waiting for approval" is a
+    # state the person can do nothing about but should understand; "deactivated"
+    # means somebody decided. Conflating them makes both confusing.
+    if user.approved_at is None:
+        raise AuthError(
+            "This account is waiting for an administrator to approve it."
+        )
 
     user.last_login_at = datetime.now(UTC)
     await session.commit()

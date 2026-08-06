@@ -15,7 +15,14 @@ WORKDIR /app
 # Copy the manifest first so dependency layers cache across code changes.
 COPY pyproject.toml ./
 COPY app ./app
-RUN pip install --no-cache-dir .
+# The postgres extra is included so one image serves both deployments: SQLite
+# locally, PostgreSQL in production, chosen by DATABASE_URL alone.
+RUN pip install --no-cache-dir ".[postgres]"
+
+# Migration scripts are deployed, not installed: `app.cli migrate` reads them
+# from disk, so a deployment can upgrade its schema before serving traffic.
+COPY alembic.ini ./
+COPY alembic ./alembic
 
 RUN mkdir -p /data/work && useradd --create-home --uid 10001 appuser \
     && chown -R appuser:appuser /data /app

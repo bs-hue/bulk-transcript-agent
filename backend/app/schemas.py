@@ -42,6 +42,8 @@ class UserResponse(BaseModel):
     full_name: str | None = None
     role: str
     is_active: bool
+    #: None means the account has signed up and is waiting to be let in.
+    approved_at: datetime | None = None
     created_at: datetime
     last_login_at: datetime | None = None
 
@@ -58,6 +60,18 @@ class UserCreateRequest(BaseModel):
     password: Annotated[str, Field(min_length=8, max_length=72)]
     full_name: str | None = None
     role: Literal["admin", "member"] = "member"
+
+
+class RegisterRequest(BaseModel):
+    """Public sign-up.
+
+    Note the absence of a role field. This endpoint is unauthenticated, so
+    accepting one would let anybody make themselves an administrator.
+    """
+
+    email: str
+    password: Annotated[str, Field(min_length=8, max_length=72)]
+    full_name: str | None = None
 
 
 class UserUpdateRequest(BaseModel):
@@ -354,6 +368,9 @@ class BulkExportRequest(BaseModel):
     #: Export everything matching a search query instead of listing ids.
     query: str | None = None
     limit: Annotated[int, Field(ge=1, le=500)] = 200
+    #: One file holding every transcript, rather than a ZIP of separate files.
+    #: Subtitle formats ignore this — see ``Exporter.render_many``.
+    combine: bool = True
 
 
 # --- meta --------------------------------------------------------------------
@@ -370,6 +387,7 @@ class ExportFormatInfo(BaseModel):
     extension: str
     content_type: str
     requires_segments: bool
+    combinable: bool = False
 
 
 class LimitsInfo(BaseModel):
@@ -387,6 +405,9 @@ class MetaResponse(BaseModel):
     transcription_provider: str
     transcription_ready: bool
     transcription_error: str | None = None
+    #: closed | approval | open — lets the sign-in page decide whether to offer
+    #: a "create an account" link rather than hardcoding it.
+    registration_mode: str = "closed"
 
 
 class HealthResponse(BaseModel):

@@ -11,6 +11,7 @@ import type {
   Meta,
   Paged,
   Preview,
+  RegistrationMode,
   SearchResponse,
   Dashboard,
   SettingsPayload,
@@ -244,6 +245,18 @@ export const api = {
   }) => request<SearchResponse>(`/api/search${query(params)}`),
 
   // export
+  registrationMode: () =>
+    request<{ mode: RegistrationMode }>("/api/auth/registration"),
+
+  register: (body: { email: string; password: string; full_name?: string }) =>
+    request<User>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  approveUser: (userId: string) =>
+    request<User>(`/api/auth/users/${userId}/approve`, { method: "POST" }),
+
   exportTranscript: (transcriptId: string, format: string) =>
     download(`/api/transcripts/${transcriptId}/export?format=${encodeURIComponent(format)}`),
 
@@ -252,5 +265,7 @@ export const api = {
     transcript_ids?: string[];
     video_ids?: string[];
     query?: string;
+    /** One file holding every transcript. False asks for a ZIP instead. */
+    combine?: boolean;
   }) => download("/api/exports", { method: "POST", body: JSON.stringify(body) }),
 };

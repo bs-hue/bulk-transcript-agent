@@ -5,7 +5,15 @@ services:
     env_file: .env
     environment:
       # Container-internal paths override whatever .env says about local dirs.
-      DATABASE_URL: sqlite+aiosqlite:////data/app.db
+      #
+      # The database is the exception: set EXTERNAL_DATABASE_URL in .env to run
+      # against a hosted PostgreSQL (Supabase) instead of the local file.
+      #
+      # Deliberately NOT named DATABASE_URL. That name is already used in .env
+      # for running without Docker, where it points at a path on your machine —
+      # letting it through here would quietly send the container to the wrong
+      # file and make existing transcripts look like they had vanished.
+      DATABASE_URL: ${EXTERNAL_DATABASE_URL:-sqlite+aiosqlite:////data/app.db}
       WORK_DIR: /data/work
       # Whisper models land here so they survive a container rebuild instead of
       # being re-downloaded (~150 MB for `base`).

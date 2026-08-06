@@ -120,6 +120,13 @@ def build_parser() -> argparse.ArgumentParser:
     listing = subparsers.add_parser("list-users", help="Show all accounts")
     listing.set_defaults(handler=_list_users)
 
+    migrate = subparsers.add_parser(
+        "migrate", help="Bring the database schema up to date (safe to re-run)"
+    )
+    # Marked so main() runs it outside the async path: Alembic drives its own
+    # event loop, which cannot be started inside a running one.
+    migrate.set_defaults(handler=None, synchronous=True)
+
     reset = subparsers.add_parser("reset-password", help="Set a new password")
     reset.add_argument("--email", required=True)
     reset.add_argument("--password", help="Omit to be prompted (recommended)")
@@ -140,6 +147,11 @@ def main() -> int:
     configure_logging("WARNING")  # keep CLI output to what was asked for
     args = build_parser().parse_args()
     try:
+        if getattr(args, "synchronous", False):
+            from app.db.migrations import upgrade_to_head
+
+            print(f"Database schema {upgrade_to_head(get_settings())}.")
+            return 0
         asyncio.run(_run(args))
     except AppError as exc:
         print(f"Error: {exc.message}", file=sys.stderr)

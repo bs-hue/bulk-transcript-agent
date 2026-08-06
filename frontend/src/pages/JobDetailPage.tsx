@@ -1,6 +1,7 @@
-import { ArrowLeft, Check, RotateCcw, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, Check, ChevronRight, RotateCcw, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { ExportMenu } from "@/components/ExportMenu";
 import {
   ErrorNotice,
   PlatformBadge,
@@ -14,7 +15,7 @@ import { Progress } from "@/components/ui/progress";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/auth";
 import { formatDate, joinParts, stageLabel } from "@/lib/format";
-import type { BatchStatus, Job } from "@/lib/types";
+import type { BatchStatus, Job, TranscriptDetail } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** The pipeline, in order. Shown as a track so a failure is visibly located
@@ -36,6 +37,7 @@ export function JobDetailPage() {
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [transcripts, setTranscripts] = useState<Record<string, TranscriptDetail>>({});
 
   const load = useCallback(async () => {
     try {
@@ -62,6 +64,39 @@ export function JobDetailPage() {
     const handle = setInterval(() => void load(), POLL_INTERVAL_MS);
     return () => clearInterval(handle);
   }, [active, load]);
+
+  // The batch screen is where someone lands after pasting a block of links, so
+  // the finished scripts belong here rather than seven clicks away.
+  const finished = useMemo(() => {
+    const all = batch?.jobs ?? (job ? [job] : []);
+    return all.filter((row) => row.status === "completed" && row.transcript_id);
+  }, [batch, job]);
+
+  const transcriptIds = useMemo(
+    () => finished.map((row) => row.transcript_id as string),
+    [finished],
+  );
+
+  useEffect(() => {
+    const missing = transcriptIds.filter((id) => !(id in transcripts));
+    if (missing.length === 0) return;
+
+    let abandoned = false;
+    // One failure should not blank the others, so each is caught on its own.
+    void Promise.all(missing.map((id) => api.transcript(id).catch(() => null))).then(
+      (loaded) => {
+        if (abandoned) return;
+        setTranscripts((current) => {
+          const next = { ...current };
+          for (const detail of loaded) if (detail) next[detail.id] = detail;
+          return next;
+        });
+      },
+    );
+    return () => {
+      abandoned = true;
+    };
+  }, [transcriptIds, transcripts]);
 
   async function retry(id: string) {
     try {
@@ -114,16 +149,26 @@ export function JobDetailPage() {
                 )}
               </p>
             </div>
-            {batch ? (
-              <div className="text-right">
-                <p className="text-sm font-medium">
-                  {done} of {batch.total} finished
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {batch.completed} succeeded · {batch.failed} failed
-                </p>
-              </div>
-            ) : null}
+            <div className="flex items-center gap-3">
+              {batch ? (
+                <div className="text-right">
+                  <p className="text-sm font-medium">
+                    {done} of {batch.total} finished
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {batch.completed} succeeded · {batch.failed} failed
+                  </p>
+                </div>
+              ) : null}
+              {transcriptIds.length > 0 ? (
+                <ExportMenu
+                  transcriptIds={transcriptIds}
+                  label={transcriptIds.length > 1 ? "Download all" : "Download"}
+                  variant="default"
+                  hasSegments={finished.length > 0}
+                />
+              ) : null}
+            </div>
           </div>
           {batch ? <Progress value={overall} /> : null}
         </CardHeader>
@@ -140,7 +185,78 @@ export function JobDetailPage() {
           ))}
         </div>
       </Card>
+
+      {finished.length > 0 ? (
+        <Results jobs={finished} transcripts={transcripts} />
+      ) : null}
     </div>
+  );
+}
+
+/** Every finished script, stacked. Collapsed by default so a batch of seven
+ *  stays scannable, and the first one opens because a batch of one should not
+ *  need a click to show the thing it was submitted for. */
+function Results({
+  jobs,
+  transcripts,
+}: {
+  jobs: Job[];
+  transcripts: Record<string, TranscriptDetail>;
+}) {
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <h2 className="text-lg font-semibold tracking-tight">
+          {jobs.length > 1 ? `${jobs.length} transcripts` : "Transcript"}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Read them here, or download the whole batch as one file above.
+        </p>
+      </CardHeader>
+
+      <div className="divide-y border-t">
+        {jobs.map((job, index) => {
+          const transcript = transcripts[job.transcript_id as string];
+          const expanded = open[job.id] ?? (jobs.length === 1 && index === 0);
+          return (
+            <div key={job.id} className="p-4">
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 text-left"
+                onClick={() => setOpen((current) => ({ ...current, [job.id]: !expanded }))}
+              >
+                <ChevronRight
+                  className={cn("h-4 w-4 shrink-0 transition-transform", expanded && "rotate-90")}
+                />
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                  {index + 1}. {job.video?.title ?? "Untitled"}
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {transcript ? `${transcript.word_count.toLocaleString()} words` : "loading…"}
+                </span>
+              </button>
+
+              {expanded ? (
+                transcript ? (
+                  <div className="mt-3 space-y-3 pl-6">
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed">
+                      {transcript.text || "(no speech detected)"}
+                    </p>
+                    <Button asChild variant="outline" size="sm">
+                      <Link to={`/history/${job.video_id}`}>Open full transcript</Link>
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="mt-3 pl-6 text-sm text-muted-foreground">Loading…</p>
+                )
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
   );
 }
 

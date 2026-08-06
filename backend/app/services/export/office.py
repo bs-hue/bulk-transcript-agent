@@ -17,14 +17,9 @@ class DocxExporter(Exporter):
     extension = "docx"
     content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     display_name = "Word document"
+    combinable = True
 
-    def render(self, document: ExportDocument) -> bytes:
-        from docx import Document
-        from docx.shared import Pt
-
-        doc = Document()
-        doc.add_heading(document.safe_title, level=1)
-
+    def _meta_table(self, doc, document: ExportDocument) -> None:  # noqa: ANN001
         meta_rows = [
             ("Creator", document.author or "—"),
             ("Platform", document.platform),
@@ -40,6 +35,14 @@ class DocxExporter(Exporter):
             cells[0].text = label
             cells[1].text = value
             cells[0].paragraphs[0].runs[0].bold = True
+
+    def render(self, document: ExportDocument) -> bytes:
+        from docx import Document
+        from docx.shared import Pt
+
+        doc = Document()
+        doc.add_heading(document.safe_title, level=1)
+        self._meta_table(doc, document)
 
         doc.add_paragraph()
         doc.add_heading("Transcript", level=2)
@@ -63,12 +66,39 @@ class DocxExporter(Exporter):
         doc.save(buffer)
         return buffer.getvalue()
 
+    def render_many(self, documents: list[ExportDocument]) -> bytes:
+        # One brief covering the whole batch, which is what gets pasted into a
+        # deck. Each video starts on its own page so it can still be pulled out
+        # individually. Segment tables are omitted for the reason given in the
+        # Markdown exporter — export one transcript when the timings matter.
+        from docx import Document
+
+        doc = Document()
+        doc.add_heading("Combined transcripts", level=0)
+        doc.add_paragraph(f"{len(documents)} videos.")
+
+        doc.add_heading("Contents", level=1)
+        for number, document in enumerate(documents, start=1):
+            doc.add_paragraph(f"{number}. {document.safe_title}", style="List Number")
+
+        for document in documents:
+            doc.add_page_break()
+            doc.add_heading(document.safe_title, level=1)
+            self._meta_table(doc, document)
+            doc.add_paragraph()
+            doc.add_paragraph(document.text or "(no speech detected)")
+
+        buffer = io.BytesIO()
+        doc.save(buffer)
+        return buffer.getvalue()
+
 
 class XlsxExporter(Exporter):
     format = "xlsx"
     extension = "xlsx"
     content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     display_name = "Excel workbook"
+    combinable = True
 
     _SUMMARY_HEADERS = (
         "Title", "Creator", "Platform", "Duration", "Language",

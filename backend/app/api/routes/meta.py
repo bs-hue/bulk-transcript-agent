@@ -61,4 +61,5 @@ async def meta(settings: AppSettings) -> MetaResponse:
         transcription_provider=settings.transcription_provider,
         transcription_ready=transcription_ready,
         transcription_error=transcription_error,
+        registration_mode=settings.registration_mode,
     )

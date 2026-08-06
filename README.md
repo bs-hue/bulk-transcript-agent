@@ -155,9 +155,13 @@ The settings people actually change:
 ```
 backend/     FastAPI service — pipeline, storage, search, exports, auth
 frontend/    React + Vite UI — submit, review, search, export, team
-docs/        The 8 workflow deliverables, plus SETUP · OPEN-IN-EDITOR · COOKIES
+docs/        The 8 workflow deliverables, plus SETUP · DEPLOYMENT · SUPABASE · COOKIES
 .vscode/     Shared editor tasks — install, check, run, test
+scripts/     Operational scripts — database and certificate backups
 ```
+
+Putting this on a server for other people to use:
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 Design rationale and V2/V3 extension points:
 [`docs/TECHNICAL_ARCHITECTURE.md`](docs/TECHNICAL_ARCHITECTURE.md).

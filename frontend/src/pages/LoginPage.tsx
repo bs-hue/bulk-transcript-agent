@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Navigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, Navigate } from "react-router-dom";
 import { ErrorNotice } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +11,9 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { api } from "@/lib/api";
 import { errorMessage, useAuth } from "@/lib/auth";
+import type { RegistrationMode } from "@/lib/types";
 
 export function LoginPage() {
   const { user, signIn } = useAuth();
@@ -19,6 +21,16 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Asked of the server rather than assumed, so turning sign-up on is one
+  // setting rather than a setting and a frontend rebuild.
+  const [mode, setMode] = useState<RegistrationMode>("closed");
+
+  useEffect(() => {
+    api
+      .registrationMode()
+      .then((result) => setMode(result.mode))
+      .catch(() => setMode("closed"));
+  }, []);
 
   if (user) return <Navigate to="/" replace />;
 
@@ -83,7 +95,17 @@ export function LoginPage() {
           </form>
 
           <p className="mt-4 text-xs text-muted-foreground">
-            No account? Ask an administrator on your team to create one.
+            {mode === "closed" ? (
+              "No account? Ask an administrator on your team to create one."
+            ) : (
+              <>
+                No account?{" "}
+                <Link to="/register" className="underline">
+                  Create one
+                </Link>
+                {mode === "approval" ? " — an administrator will approve it." : ""}
+              </>
+            )}
           </p>
         </CardContent>
       </Card>

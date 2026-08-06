@@ -55,6 +55,9 @@ class Exporter(ABC):
     display_name: str
     #: Formats that need timestamps are hidden when a transcript has no segments.
     requires_segments: bool = False
+    #: Whether ``render_many`` returns a single file. Advertised so the UI can
+    #: offer "one file" only where one exists, instead of hardcoding the list.
+    combinable: bool = False
 
     @abstractmethod
     def render(self, document: ExportDocument) -> bytes: ...
@@ -63,8 +66,9 @@ class Exporter(ABC):
         """Render several transcripts into one file.
 
         ``None`` means "this format has no sensible combined form", and the
-        caller falls back to a ZIP of individual files. Only tabular formats
-        (XLSX, JSON) override this.
+        caller falls back to a ZIP of individual files. Subtitle formats (SRT,
+        VTT) keep that default: their timestamps all start from zero, so a
+        concatenation would be a file no player could use.
         """
         return None
 

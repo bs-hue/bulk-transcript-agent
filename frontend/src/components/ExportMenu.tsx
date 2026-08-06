@@ -49,9 +49,9 @@ export function ExportMenu({
   const count = (transcriptIds?.length ?? 0) + (videoIds?.length ?? 0);
   const disabled = isBulk && !query && count === 0;
 
-  async function run(format: ExportFormat) {
+  async function run(format: ExportFormat, combine = true) {
     setError(null);
-    setBusy(format.format);
+    setBusy(`${format.format}:${combine}`);
     try {
       if (transcriptId) {
         await api.exportTranscript(transcriptId, format.format);
@@ -61,6 +61,7 @@ export function ExportMenu({
           transcript_ids: transcriptIds,
           video_ids: videoIds,
           query,
+          combine,
         });
       }
     } catch (err) {
@@ -81,28 +82,72 @@ export function ExportMenu({
             <ChevronDown />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuLabel>Download as</DropdownMenuLabel>
+        <DropdownMenuContent align="end" className="w-64">
+          {/* One transcript has nothing to combine, so it keeps the flat list.
+              A selection gets two groups, because "seven reels as one script"
+              and "seven files to file away" are both real needs. */}
+          <DropdownMenuLabel>
+            {isBulk && count > 1 ? `All ${count} in one file` : "Download as"}
+          </DropdownMenuLabel>
           <DropdownMenuSeparator />
           {formats.map((format) => {
             const unavailable = format.requires_segments && !hasSegments;
+            const noCombined = isBulk && !format.combinable;
+            const key = `${format.format}:true`;
             return (
               <DropdownMenuItem
-                key={format.format}
-                disabled={unavailable || busy !== null}
+                key={key}
+                disabled={unavailable || noCombined || busy !== null}
                 onSelect={(event) => {
                   event.preventDefault();
-                  void run(format);
+                  void run(format, true);
                 }}
-                title={unavailable ? "This transcript has no timed segments." : undefined}
+                title={
+                  unavailable
+                    ? "This transcript has no timed segments."
+                    : noCombined
+                      ? `${format.display_name} timings all start at zero, so a combined file would not play. Use separate files below.`
+                      : undefined
+                }
               >
                 <span>{format.display_name}</span>
                 <span className="text-xs uppercase text-muted-foreground">
-                  {busy === format.format ? "…" : format.extension}
+                  {busy === key ? "…" : format.extension}
                 </span>
               </DropdownMenuItem>
             );
           })}
+
+          {isBulk && formats.length > 0 ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>Separate files (ZIP)</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {formats.map((format) => {
+                const unavailable = format.requires_segments && !hasSegments;
+                const key = `${format.format}:false`;
+                return (
+                  <DropdownMenuItem
+                    key={key}
+                    disabled={unavailable || busy !== null}
+                    onSelect={(event) => {
+                      event.preventDefault();
+                      void run(format, false);
+                    }}
+                    title={
+                      unavailable ? "No selected transcript has timed segments." : undefined
+                    }
+                  >
+                    <span>{format.display_name}</span>
+                    <span className="text-xs uppercase text-muted-foreground">
+                      {busy === key ? "…" : "zip"}
+                    </span>
+                  </DropdownMenuItem>
+                );
+              })}
+            </>
+          ) : null}
+
           {formats.length === 0 ? (
             <DropdownMenuItem disabled>No formats available</DropdownMenuItem>
           ) : null}

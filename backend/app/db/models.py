@@ -93,6 +93,13 @@ class User(Base):
     hashed_password: Mapped[str] = mapped_column(String(128))
     role: Mapped[str] = mapped_column(String(16), default=UserRole.MEMBER.value)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    #: When an administrator let this account in. ``None`` means "signed up and
+    #: waiting". Deliberately separate from ``is_active``: that is the ban
+    #: switch, and an admin needs to tell a new applicant apart from someone
+    #: they have suspended. Accounts an admin creates are approved on creation.
+    approved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     last_login_at: Mapped[datetime | None] = mapped_column(

@@ -50,6 +50,15 @@ export function TeamSection() {
     }
   }
 
+  async function approve(user: User) {
+    try {
+      await api.approveUser(user.id);
+      await load();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
   async function remove(user: User) {
     if (!confirm(`Remove ${user.email}? Their transcripts stay in the library.`)) return;
     try {
@@ -111,10 +120,21 @@ export function TeamSection() {
               <Badge variant={user.role === "admin" ? "default" : "secondary"}>
                 {user.role}
               </Badge>
+              {/* Waiting and deactivated are different states and read
+                  differently: one is a decision nobody has made yet, the other
+                  is a decision somebody made. */}
+              {user.approved_at === null ? (
+                <Badge variant="warning">waiting for approval</Badge>
+              ) : null}
               {user.is_active ? null : <Badge variant="warning">deactivated</Badge>}
 
               {user.id === currentUser?.id ? null : (
                 <div className="flex gap-2">
+                  {user.approved_at === null ? (
+                    <Button size="sm" onClick={() => approve(user)}>
+                      Approve
+                    </Button>
+                  ) : null}
                   <Button variant="outline" size="sm" onClick={() => toggleActive(user)}>
                     {user.is_active ? "Deactivate" : "Reactivate"}
                   </Button>

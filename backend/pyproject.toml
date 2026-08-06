@@ -13,6 +13,9 @@ dependencies = [
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
     "sqlalchemy[asyncio]>=2.0.36",
+    # Schema migrations. A deployment with real data in it cannot use
+    # create_all, so this is a core dependency rather than a deployment extra.
+    "alembic>=1.14",
     "aiosqlite>=0.20",
     "greenlet>=3.1",
     "python-multipart>=0.0.12",

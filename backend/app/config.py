@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -50,6 +50,18 @@ class Settings(BaseSettings):
     # deployment is usable without a shell.
     bootstrap_admin_email: str | None = None
     bootstrap_admin_password: str | None = None
+
+    # Who may create an account.
+    #
+    # * ``closed``   — nobody. An administrator adds accounts. The default,
+    #   because a tool that quietly accepts strangers is worse than one that
+    #   makes you turn that on deliberately.
+    # * ``approval`` — anyone may apply, and waits for an administrator. Sign-up
+    #   costs nothing until approved, which is what keeps a public sign-up page
+    #   from spending your transcription budget.
+    # * ``open``     — anyone may sign up and use it immediately. Only sensible
+    #   once per-account limits exist, since transcription costs real money.
+    registration_mode: Literal["closed", "approval", "open"] = "closed"
 
     # --- Transcription ---
     # `faster_whisper` transcribes on this machine: free, private, bounded by

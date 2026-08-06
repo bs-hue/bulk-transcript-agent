@@ -7,6 +7,8 @@ export interface User {
   full_name: string | null;
   role: "admin" | "member";
   is_active: boolean;
+  /** null means the account signed up and is still waiting to be let in. */
+  approved_at: string | null;
   created_at: string;
   last_login_at: string | null;
 }
@@ -29,7 +31,12 @@ export interface ExportFormat {
   extension: string;
   content_type: string;
   requires_segments: boolean;
+  /** Whether several transcripts can be rendered into one file of this format. */
+  combinable: boolean;
 }
+
+/** Who may create an account. Mirrors REGISTRATION_MODE on the server. */
+export type RegistrationMode = "closed" | "approval" | "open";
 
 export interface Meta {
   app_name: string;
@@ -44,6 +51,7 @@ export interface Meta {
   transcription_provider: string;
   transcription_ready: boolean;
   transcription_error: string | null;
+  registration_mode: RegistrationMode;
 }
 
 export interface Preview {
