@@ -96,6 +96,25 @@ SARVAM_API_KEY=<your key>
 this app does, and a small VPS running two at once finishes a batch later than
 one running them in order. Raise it only if the server has cores to spare.
 
+### Letting people create their own accounts
+
+Sign-up is **off** unless you turn it on — an internal tool with an open
+registration form is an internal tool anyone can join.
+
+```
+REGISTRATION_MODE=approval
+```
+
+| Value | Behaviour |
+|---|---|
+| `closed` *(default)* | No sign-up. An admin adds people in Settings → Team |
+| `approval` | Anyone can request an account; an admin approves before they get in |
+| `open` | Anyone who signs up is in immediately |
+
+`approval` is the sensible choice for an agency. The sign-in page only shows a
+"create an account" link when this is not `closed`, so if you cannot see one,
+this is why.
+
 ### Optional
 
 ```
@@ -120,6 +139,24 @@ attached to the `api` service.
 
 The speech model is roughly 1.5 GB for `large-v3-turbo` and 3 GB for `large-v3`,
 on top of the transcripts. Allow 20 GB.
+
+---
+
+## 4b. Which commit is actually running
+
+Open in a browser:
+
+```
+https://your-domain/api/meta
+```
+
+You get JSON containing `"commit"`. Compare it with the newest commit on the
+branch in GitHub. If they differ, the deployment is behind — press Redeploy.
+Nothing else in this document matters until those two match.
+
+The same URL answers a second question: if it does not load at all, the domain
+is pointed at the `api` service instead of `web`, or the build predates the
+`/api` proxy.
 
 ---
 

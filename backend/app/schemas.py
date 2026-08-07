@@ -399,6 +399,8 @@ class LimitsInfo(BaseModel):
 class MetaResponse(BaseModel):
     app_name: str
     version: str
+    #: Which commit is actually running. "unknown" outside a built image.
+    commit: str = "unknown"
     platforms: list[PlatformInfo]
     export_formats: list[ExportFormatInfo]
     limits: LimitsInfo

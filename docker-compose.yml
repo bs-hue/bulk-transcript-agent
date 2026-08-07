@@ -2,6 +2,9 @@ services:
   api:
     build:
       context: ./backend
+      args:
+        # Coolify sets SOURCE_COMMIT. Anywhere else it is simply "unknown".
+        BUILD_COMMIT: ${SOURCE_COMMIT:-unknown}
     env_file: .env
     environment:
       # Container-internal paths override whatever .env says about local dirs.

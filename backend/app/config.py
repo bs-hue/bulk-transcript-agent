@@ -63,6 +63,14 @@ class Settings(BaseSettings):
     #   once per-account limits exist, since transcription costs real money.
     registration_mode: Literal["closed", "approval", "open"] = "closed"
 
+    #: The commit this image was built from, stamped in by the build.
+    #:
+    #: A deployment stays on the commit it last built, so "is my fix live?" is a
+    #: question that has cost this project days. Reported by /api/meta and by
+    #: `doctor`, so it can be answered from a browser in five seconds rather
+    #: than inferred from how the app behaves.
+    build_commit: str = "unknown"
+
     # --- Transcription ---
     # `faster_whisper` transcribes on this machine: free, private, bounded by
     # the hardware. `sarvam` sends the audio to Sarvam AI, which is built for
