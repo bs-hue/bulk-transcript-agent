@@ -24,8 +24,15 @@ import type {
   VideoSummary,
 } from "./types";
 
+/** Where the API lives.
+ *
+ *  Empty means "the same origin as this page", which is how the app is served
+ *  in Docker and in production: nginx passes /api through to the backend, so
+ *  the browser never needs to know a second address. A value is only needed
+ *  when the two are genuinely apart — running `npm run dev` against a backend
+ *  on another port, for instance. */
 const BASE_URL = (
-  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://localhost:8000"
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ""
 ).replace(/\/$/, "");
 
 const TOKEN_KEY = "research-hub.token";

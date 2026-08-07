@@ -18,12 +18,16 @@ services:
       # Whisper models land here so they survive a container rebuild instead of
       # being re-downloaded (~150 MB for `base`).
       HF_HOME: /data/models
-      CORS_ORIGINS: http://localhost:${WEB_PORT:-3000}
+      # The site and the API share one origin (nginx proxies /api), so there is
+      # no cross-origin request to permit in normal use. PUBLIC_URL is still
+      # honoured for anyone putting the API on its own hostname.
+      CORS_ORIGINS: ${PUBLIC_URL:-http://localhost:${WEB_PORT:-3000}}
     volumes:
       - api-data:/data
+    # Published for local development and for `doctor`. In production the API
+    # does not need to be reachable from outside at all — the site proxies to
+    # it over the private network between the two containers.
     ports:
-      # Host port is configurable because 8000 is a popular default and is
-      # often already taken. Change API_PORT in .env, not this line.
       - "${API_PORT:-8000}:8000"
     restart: unless-stopped
 
@@ -31,10 +35,12 @@ services:
     build:
       context: ./frontend
       args:
-        # Baked in at build time — the URL the *browser* uses, so it is the
-        # host-visible address, not the compose service name. Changing API_PORT
-        # therefore needs a rebuild of this image, not just a restart.
-        VITE_API_BASE_URL: http://localhost:${API_PORT:-8000}
+        # Empty on purpose: the browser calls /api on whatever address it is
+        # already using, and nginx forwards it to the api service. Anything
+        # else has to be decided when the image is built, which is wrong for a
+        # value that changes with where the app is deployed — it is what made
+        # the first Coolify deployment call the visitor's own machine.
+        VITE_API_BASE_URL: ""
     depends_on:
       - api
     ports:
