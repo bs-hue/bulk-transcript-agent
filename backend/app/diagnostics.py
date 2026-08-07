@@ -122,17 +122,36 @@ def check_jwt_secret(settings: Settings) -> CheckResult:
     )
 
 
-def check_no_paid_api() -> CheckResult:
-    """Confirms Version 1's promise: nothing here can incur a charge."""
-    from app.services.transcription import available_providers
+def check_no_paid_api(settings: Settings | None = None) -> CheckResult:
+    """Says plainly whether audio leaves this machine.
 
-    providers = available_providers()
-    paid = [p for p in providers if p not in {"faster_whisper", "stub"}]
+    A hosted provider is available and is a legitimate choice — it is far faster
+    on Indian languages than anything a CPU can run. It also means client audio
+    is uploaded to a third party, which reverses a promise made in Version 1.
+    So the check reports what is *configured*, not what is *installed*: whoever
+    reads this report is entitled to know which of the two they are running.
+    """
+    from app.services.transcription import LOCAL_PROVIDERS
+
+    settings = settings or get_settings()
+    configured = settings.transcription_provider.strip().lower()
+    local = configured in LOCAL_PROVIDERS
+
     return CheckResult(
-        name="No paid services",
-        ok=not paid,
-        detail=f"transcription providers: {', '.join(providers)} — all free and local",
-        fix=None if not paid else f"Unexpected provider(s) present: {', '.join(paid)}.",
+        name="Where audio is processed",
+        ok=True,  # both answers are valid; neither is a failure
+        warning_only=not local,
+        detail=(
+            f"{configured} — on this machine. Nothing is uploaded and nothing is charged."
+            if local
+            else f"{configured} — audio is uploaded to a third party for transcription."
+        ),
+        fix=(
+            None
+            if local
+            else "Client audio leaves your network. Set TRANSCRIPTION_PROVIDER="
+            "faster_whisper to keep it local."
+        ),
     )
 
 
@@ -183,11 +202,14 @@ async def check_transcription(settings: Settings, *, deep: bool) -> list[CheckRe
             )
         ]
 
+    from app.services.transcription import LOCAL_PROVIDERS
+
+    where = "runs locally, free" if provider.name in LOCAL_PROVIDERS else "hosted service"
     results.append(
         CheckResult(
             name="Speech-to-text",
             ok=True,
-            detail=f"{provider.name} · model '{provider.model_name}' · runs locally, free",
+            detail=f"{provider.name} · model '{provider.model_name}' · {where}",
         )
     )
 
@@ -263,7 +285,7 @@ async def run_diagnostics(settings: Settings | None = None, *, deep: bool = Fals
     report.results.append(check_work_dir(settings))
     report.results.append(await check_database(settings))
     report.results.append(check_jwt_secret(settings))
-    report.results.append(check_no_paid_api())
+    report.results.append(check_no_paid_api(settings))
     report.results.extend(await check_transcription(settings, deep=deep))
 
     return report

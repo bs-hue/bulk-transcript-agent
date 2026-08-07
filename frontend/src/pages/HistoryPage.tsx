@@ -28,7 +28,7 @@ import type { Paged, VideoSummary } from "@/lib/types";
 const PAGE_SIZE = 20;
 const ALL = "all";
 
-export function LibraryPage() {
+export function HistoryPage() {
   const [page, setPage] = useState<Paged<VideoSummary> | null>(null);
   const [platform, setPlatform] = useState(ALL);
   const [author, setAuthor] = useState("");
@@ -140,7 +140,7 @@ export function LibraryPage() {
               <div className="min-w-0 flex-1 space-y-1">
                 <PlatformBadge platform={video.platform} />
                 <Link
-                  to={`/library/${video.id}`}
+                  to={`/history/${video.id}`}
                   className="block truncate text-sm font-medium hover:text-primary"
                 >
                   {video.title ?? video.canonical_url}
@@ -154,7 +154,7 @@ export function LibraryPage() {
                 </p>
               </div>
               <Button asChild variant="outline" size="sm">
-                <Link to={`/library/${video.id}`}>Open</Link>
+                <Link to={`/history/${video.id}`}>Open</Link>
               </Button>
             </div>
           ))}

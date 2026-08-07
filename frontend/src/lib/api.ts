@@ -11,8 +11,12 @@ import type {
   Meta,
   Paged,
   Preview,
+  RegistrationMode,
   SearchResponse,
+  Dashboard,
+  SettingsPayload,
   Submission,
+  SystemCheck,
   TokenResponse,
   TranscriptDetail,
   User,
@@ -20,8 +24,15 @@ import type {
   VideoSummary,
 } from "./types";
 
+/** Where the API lives.
+ *
+ *  Empty means "the same origin as this page", which is how the app is served
+ *  in Docker and in production: nginx passes /api through to the backend, so
+ *  the browser never needs to know a second address. A value is only needed
+ *  when the two are genuinely apart — running `npm run dev` against a backend
+ *  on another port, for instance. */
 const BASE_URL = (
-  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://localhost:8000"
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ""
 ).replace(/\/$/, "");
 
 const TOKEN_KEY = "research-hub.token";
@@ -178,6 +189,21 @@ export const api = {
   // discovery
   meta: () => request<Meta>("/api/meta"),
 
+  // dashboard
+  dashboard: () => request<Dashboard>("/api/dashboard"),
+
+  // settings
+  settings: () => request<SettingsPayload>("/api/settings"),
+
+  updateSettings: (values: Record<string, string | number | null>) =>
+    request<SettingsPayload>("/api/settings", {
+      method: "PATCH",
+      body: JSON.stringify({ values }),
+    }),
+
+  systemCheck: (deep = false) =>
+    request<SystemCheck>(`/api/settings/system-check${deep ? "?deep=true" : ""}`),
+
   // submission
   preview: (urls: string[]) =>
     request<{ results: Preview[] }>("/api/videos/preview", {
@@ -193,6 +219,9 @@ export const api = {
 
   // jobs
   batchStatus: (batchId: string) => request<BatchStatus>(`/api/jobs/batch/${batchId}`),
+  job: (jobId: string) => request<Job>(`/api/jobs/${jobId}`),
+  jobs: (params: { status?: string; batch_id?: string; limit?: number; offset?: number }) =>
+    request<Paged<Job>>(`/api/jobs${query(params)}`),
   retryJob: (jobId: string) => request<Job>(`/api/jobs/${jobId}/retry`, { method: "POST" }),
   cancelJob: (jobId: string) => request<Job>(`/api/jobs/${jobId}/cancel`, { method: "POST" }),
 
@@ -223,6 +252,18 @@ export const api = {
   }) => request<SearchResponse>(`/api/search${query(params)}`),
 
   // export
+  registrationMode: () =>
+    request<{ mode: RegistrationMode }>("/api/auth/registration"),
+
+  register: (body: { email: string; password: string; full_name?: string }) =>
+    request<User>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  approveUser: (userId: string) =>
+    request<User>(`/api/auth/users/${userId}/approve`, { method: "POST" }),
+
   exportTranscript: (transcriptId: string, format: string) =>
     download(`/api/transcripts/${transcriptId}/export?format=${encodeURIComponent(format)}`),
 
@@ -231,5 +272,7 @@ export const api = {
     transcript_ids?: string[];
     video_ids?: string[];
     query?: string;
+    /** One file holding every transcript. False asks for a ZIP instead. */
+    combine?: boolean;
   }) => download("/api/exports", { method: "POST", body: JSON.stringify(body) }),
 };

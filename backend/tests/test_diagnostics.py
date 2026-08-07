@@ -60,12 +60,24 @@ def test_a_long_secret_passes() -> None:
     assert result.ok
 
 
-def test_no_paid_service_is_reachable() -> None:
-    """Guards the Version 1 promise: nothing here can incur a charge."""
-    result = check_no_paid_api()
+def test_the_default_keeps_audio_on_this_machine() -> None:
+    """Version 1's promise, stated back to whoever reads the report."""
+    result = check_no_paid_api(Settings(transcription_provider="faster_whisper"))
     assert result.ok
+    assert not result.warning_only
     assert "faster_whisper" in result.detail
-    assert "openai" not in result.detail.lower()
+    assert "on this machine" in result.detail
+
+
+def test_using_a_hosted_service_is_allowed_but_declared() -> None:
+    """A hosted provider is a legitimate choice and not a failure. It is also
+    audio leaving the building, which the person reading this is entitled to
+    know without reading the configuration file."""
+    result = check_no_paid_api(Settings(transcription_provider="sarvam"))
+    assert result.ok            # not an error
+    assert result.warning_only  # but not silent either
+    assert "uploaded" in result.detail
+    assert "faster_whisper" in (result.fix or "")
 
 
 def test_the_speech_sample_ships_inside_the_app_package() -> None:
@@ -79,7 +91,7 @@ def test_the_speech_sample_ships_inside_the_app_package() -> None:
 async def test_full_report_runs_and_renders(settings, database) -> None:
     report = await run_diagnostics(settings, deep=False)
     names = {result.name for result in report.results}
-    assert {"Python version", "Database", "Speech-to-text", "No paid services"} <= names
+    assert {"Python version", "Database", "Speech-to-text", "Where audio is processed"} <= names
 
     output = render(report)
     assert "Content Research Hub — system check" in output

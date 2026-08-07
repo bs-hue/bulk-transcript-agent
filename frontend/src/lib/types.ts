@@ -7,6 +7,8 @@ export interface User {
   full_name: string | null;
   role: "admin" | "member";
   is_active: boolean;
+  /** null means the account signed up and is still waiting to be let in. */
+  approved_at: string | null;
   created_at: string;
   last_login_at: string | null;
 }
@@ -29,7 +31,12 @@ export interface ExportFormat {
   extension: string;
   content_type: string;
   requires_segments: boolean;
+  /** Whether several transcripts can be rendered into one file of this format. */
+  combinable: boolean;
 }
+
+/** Who may create an account. Mirrors REGISTRATION_MODE on the server. */
+export type RegistrationMode = "closed" | "approval" | "open";
 
 export interface Meta {
   app_name: string;
@@ -44,6 +51,7 @@ export interface Meta {
   transcription_provider: string;
   transcription_ready: boolean;
   transcription_error: string | null;
+  registration_mode: RegistrationMode;
 }
 
 export interface Preview {
@@ -105,7 +113,7 @@ export interface Segment {
   speaker: string | null;
 }
 
-export interface TranscriptDetail {
+export interface TranscriptSummary {
   id: string;
   video_id: string;
   language: string | null;
@@ -114,6 +122,9 @@ export interface TranscriptDetail {
   word_count: number;
   duration_seconds: number | null;
   created_at: string;
+}
+
+export interface TranscriptDetail extends TranscriptSummary {
   text: string;
   segments: Segment[];
   video?: VideoSummary | null;
@@ -122,6 +133,8 @@ export interface TranscriptDetail {
 export type JobStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 
 export interface Job {
+  submitted_by?: string | null;
+  submitted_by_name?: string | null;
   id: string;
   video_id: string;
   batch_id: string | null;
@@ -184,4 +197,57 @@ export interface SearchHit {
 
 export interface SearchResponse extends Paged<SearchHit> {
   query: string;
+}
+
+// --- dashboard ---------------------------------------------------------------
+
+export interface RecentTranscript extends TranscriptSummary {
+  video: VideoSummary | null;
+}
+
+export interface Dashboard {
+  in_progress: number;
+  finished_today: number;
+  needs_attention: number;
+  total_research: number;
+  active_jobs: Job[];
+  recent_transcripts: RecentTranscript[];
+}
+
+// --- settings ----------------------------------------------------------------
+
+export interface SettingDefinition {
+  key: string;
+  label: string;
+  help: string;
+  kind: "int" | "str";
+  minimum: number | null;
+  maximum: number | null;
+  choices: string[] | null;
+  choice_labels: Record<string, string> | null;
+  applies_to: string;
+  unit: "seconds" | "bytes" | "count" | null;
+}
+
+export interface SettingsPayload {
+  values: Record<string, string | number | null>;
+  definitions: SettingDefinition[];
+  transcription_provider: string;
+  cookies_configured: boolean;
+  worker_concurrency: number;
+  environment: string;
+}
+
+export interface SystemCheckResult {
+  name: string;
+  ok: boolean;
+  warning_only: boolean;
+  detail: string;
+  fix: string | null;
+}
+
+export interface SystemCheck {
+  ok: boolean;
+  results: SystemCheckResult[];
+  text: string;
 }

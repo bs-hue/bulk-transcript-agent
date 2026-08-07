@@ -105,7 +105,7 @@ You'll get a plain-English report:
   [OK  ] Database                  SQLite reachable
   [OK  ] Sign-in secret            set and long enough
   [OK  ] No paid services          transcription providers: faster_whisper, stub — all free and local
-  [OK  ] Speech-to-text            faster_whisper · model 'base' · runs locally, free
+  [OK  ] Speech-to-text            faster_whisper · model 'small' · runs locally, free
   [OK  ] Transcription self-test   heard "The hook is the first three seconds of
                                    the video." in 2.1s (1.7x realtime)
 
@@ -124,7 +124,12 @@ Anything that says `FAIL` comes with a specific instruction for fixing it.
 Go to **http://localhost:3000** in a browser and sign in with the email and
 password you put in `.env`.
 
-You should land on "Add videos to research". That's it — you're running.
+You land on the **Dashboard**. It will be empty — no research yet — with a button
+to add your first videos. That's it, you're running.
+
+If you skipped Step 5, you can run the same check from inside the app instead:
+**Settings → System check → Full check, with transcription**. Same result, no
+terminal.
 
 To stop it: press `Ctrl+C` in the first terminal window.
 
@@ -178,23 +183,34 @@ Both windows need to stay open while you use the app.
 Transcription runs on your own machine, so speed depends on your hardware. This
 is the main thing to understand about the setup.
 
-**Roughly what to expect** with the default `base` model on a normal CPU: about
-as long as the video itself. A 10-minute video takes roughly 10 minutes; a
-30-second Reel takes well under a minute. With an NVIDIA graphics card, 10–20×
-faster.
+**Roughly what to expect** with the default `small` model on a normal CPU:
+somewhere around half to twice the length of the video itself. A 30-second Reel
+takes well under a minute; a 10-minute video takes roughly 10–20 minutes. With
+an NVIDIA graphics card, 10–30× faster. Every job logs its actual speed, so you
+never have to guess — see "Making bulk transcription faster" below.
 
 **The accuracy dial** is `FASTER_WHISPER_MODEL` in `.env`:
 
 | Setting | Speed | Accuracy | Good for |
 |---|---|---|---|
-| `tiny` | Fastest | Rough | Quick gist only |
-| `base` *(default)* | Fast | Good | Most Reels and short videos |
-| `small` | ~2× slower than base | Better | Worth it if your machine can take it |
-| `medium` | Slow on CPU | Very good | GPU recommended |
-| `large-v3` | Slowest | Best | GPU strongly recommended |
+| `tiny` | Fastest | Rough | Nothing serious |
+| `base` | Fast | Fine in clear English, poor in Hindi | Quick English gist |
+| `small` | ~2× slower than base | Workable | Quick English batches |
+| `medium` | ~2× slower again | Good | Decent Hindi |
+| `large-v3-turbo` *(default)* | About Medium's speed | Near-best | **Hindi and Hinglish without a GPU** |
+| `large-v3` | ~5× slower than Turbo | Best | Only worth it with a GPU |
+
+**Turbo is the important one if you have no GPU.** It is Large with a much
+smaller decoder — 4 layers instead of 32 — which is where nearly all the time
+goes. On Hindi it still produces Devanagari and keeps English product names in
+English, which is the behaviour that makes a transcript usable, at roughly a
+fifth of Large's cost.
 
 Change the value, restart, done. Existing transcripts are untouched — a new
 transcription is added as a new version.
+
+You can also change this from **Settings → System → Accuracy** without touching
+any file or restarting anything.
 
 **Two other useful settings:**
 - `WORKER_CONCURRENCY` — how many videos transcribe at once. On a small server
@@ -340,8 +356,205 @@ one-line settings change, not a rebuild — that was planned for.
 
 - **Technical setup questions** → whoever manages your IT
 - **Why each piece of technology was chosen, and what it costs** →
-  [`docs/TECH-STACK.md`](TECH-STACK.md)
+  [`docs/TECH_STACK.md`](TECH_STACK.md)
 - **What the system does and why it's built this way** →
-  [`ARCHITECTURE.md`](../ARCHITECTURE.md)
-- **Connecting other software to it** → [`docs/API.md`](API.md), or the
+  [`TECHNICAL_ARCHITECTURE.md`](TECHNICAL_ARCHITECTURE.md)
+- **Connecting other software to it** → [`docs/API_SPECIFICATION.md`](API_SPECIFICATION.md), or the
   self-documenting page at http://localhost:8000/docs while it's running
+
+---
+
+## Getting good results in Hindi and other Indian languages
+
+Whisper is multilingual, but its accuracy varies enormously by model size, and
+the gap is far wider outside English. If the Hindi coming back looks like
+nonsense, it is almost always one of these two settings — not the audio.
+
+**1. Name the language.** Go to **Settings → System → Spoken language** and pick
+**Hindi**. Automatic detection listens to a few seconds only; on a Reel that
+opens with music or an English word, it regularly guesses Urdu, Nepali or
+Marathi, and then transcribes the entire video through the wrong language.
+Naming it removes that failure completely.
+
+**2. Use a big enough model.** **Settings → System → Accuracy**:
+
+| Model | Hindi quality | Speed on a typical laptop |
+|---|---|---|
+| `tiny`, `base` | Not usable — roughly half the words wrong | Fastest |
+| `small` | Usable. The realistic minimum for Hindi | ~2× slower than base |
+| `medium` | Clearly better; handles Hinglish and accents | ~2× slower than small |
+| `large-v3` | Best available | Needs a strong machine or an NVIDIA GPU |
+
+Start at `small`. If the output is close but not right, move to `medium`. Each
+model downloads once, the first time you use it.
+
+**Hinglish** — Hindi with English words mixed in — is normal in this content and
+Whisper handles it, but it needs `medium` or better to do it well. Set the
+language to Hindi even for Hinglish; the English words still come through.
+
+**3. Tell it the words you use.** **Settings → System → Words to expect.**
+Whisper works from sound alone, so any word it has never met comes out as
+whatever it sounds nearest to — which is how "black obsidian" becomes
+"abheech", and why product and brand names are usually the worst-transcribed
+part of a marketing video. List them, comma separated:
+
+```
+black obsidian, tiger eye, rudraksha, Vastu, kundali, evil eye, bracelet
+```
+
+Change it per client whenever the vocabulary changes. It applies to the next
+job, with no restart.
+
+**A note on script.** With the language set to Hindi, transcripts come back in
+**Devanagari** (देवनागरी), not romanised Hinglish. That is Whisper working
+correctly — Devanagari is what it is trained to produce for Hindi, and it is
+substantially more accurate than any romanisation. If a transcript comes back
+in Latin letters that read like garbled Hindi, that is the signature of the
+language *not* being set: the model has been forced to spell Hindi sounds using
+another language's alphabet.
+
+---
+
+## Making bulk transcription faster
+
+Transcription runs on your own machine, so speed is bounded by that machine.
+These are the levers, in order of how much they matter.
+
+**1. An NVIDIA GPU changes everything else.** With `FASTER_WHISPER_DEVICE=auto`
+a GPU is found and used automatically, and transcription becomes roughly ten to
+thirty times faster. If a batch of 20 videos is a regular job, one machine with
+a GPU is worth more than every other tuning option combined.
+
+**2. Match workers to cores.** `WORKER_CONCURRENCY` is how many videos process
+at once. The app now divides the CPU between them automatically, so two workers
+take half the machine each rather than fighting over all of it. As a rule:
+
+| Machine | WORKER_CONCURRENCY |
+|---|---|
+| 4 cores | 1 |
+| 8 cores | 2 |
+| 16 cores | 3–4 |
+
+More workers than that makes a batch slower, not faster.
+
+**3. Use the smallest model that is good enough.** `medium` is roughly four
+times slower than `small`. If your English content is clear, `small` is plenty
+for it — and you can change the setting between batches.
+
+**4. Watch what it actually does.** Every transcription logs its real speed:
+
+```
+Transcribed 512s of audio in 210s (2.4x real time, model=small, cpu)
+```
+
+Above 1× means faster than real time. That single number tells you what a batch
+will cost before you start it: at 2.4×, twenty 3-minute Reels take about 25
+minutes. If it reads below 1×, the model is too big for the machine.
+
+---
+
+## Checking which code is actually running
+
+Two things look identical from the outside: a fix that did not work, and a fix
+that was never loaded. This tells them apart.
+
+```bash
+docker compose exec api python -m app.cli doctor
+```
+
+The report names the model, the language and the vocabulary in force. If those
+do not match what the Settings screen shows, the container is running an older
+image — `git pull` then `docker compose up --build`, and note that `--build` is
+not optional after a pull.
+
+A faster version of the same question:
+
+```bash
+docker compose exec api python -c "import app.services.transcription.languages"
+```
+
+Silence means current code. `ModuleNotFoundError` means the image predates it.
+
+**The transcript screen answers this too.** Under the text it prints the
+provider and the language, like `faster-whisper · hi`. If a Hindi video reads
+`· en`, the language was detected wrongly and everything above it is the model
+spelling Hindi with an English alphabet — no amount of re-reading will improve
+it. Set the language and transcribe it again.
+
+---
+
+## Using Sarvam AI instead of local transcription
+
+Whisper is trained overwhelmingly on English. Getting good Hindi out of it needs
+the largest model, and that model is slow on a machine without a graphics card.
+**Saarika**, from Sarvam AI, is built for Indian languages: better on Hindi and
+Hinglish, and it finishes in seconds because the work happens on their hardware.
+
+**The trade-off, stated plainly:** the audio is uploaded to a third party. Your
+original requirement was that no research leaves your network. For competitor
+reels that are already public on Instagram this is likely fine. For anything a
+client gave you in confidence, it is not. The local engine stays installed, and
+switching back is one word.
+
+### Turning it on
+
+1. Create a free account at **sarvam.ai** and generate an API key.
+2. In `.env`:
+
+```
+TRANSCRIPTION_PROVIDER=sarvam
+SARVAM_API_KEY=your-key-here
+```
+
+3. Restart: `docker compose up`
+
+### Checking which one you are on
+
+```bash
+docker compose exec api python -m app.cli doctor
+```
+
+The report now names it outright:
+
+```
+  [OK  ] Where audio is processed   faster_whisper — on this machine.
+                                    Nothing is uploaded and nothing is charged.
+```
+
+or, with Sarvam configured:
+
+```
+  [WARN] Where audio is processed   sarvam — audio is uploaded to a third party
+                                    for transcription.
+```
+
+That second line is a warning rather than an error, because it is a legitimate
+choice — but nobody should discover it by reading a configuration file.
+
+### What changes, and what does not
+
+| | Local | Sarvam |
+|---|---|---|
+| Speed for 100 reels | 25–40 min | Minutes |
+| Hindi and Hinglish | Good with `large-v3-turbo` | Purpose-built |
+| Cost | Nothing, ever | Free allowance, then per-minute |
+| Audio leaves your network | No | **Yes** |
+| Server needed | 8 vCPU for comfort | The cheapest VPS will do |
+| Works with no internet | Yes | No |
+
+Everything else is identical — the same screens, the same search, the same seven
+export formats. Only the engine changes.
+
+### Languages
+
+Saarika covers Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi,
+Odia, Punjabi, Tamil and Telugu. **It has no Urdu**; if the spoken language is
+set to Urdu it will detect instead of failing. The local engine handles Urdu, so
+that is a reason to keep it for those videos.
+
+### If it stops working mid-batch
+
+Rate limits and expired free allowances surface as a failed job with a plain
+message, and the queue retries it. If a whole batch fails, switch
+`TRANSCRIPTION_PROVIDER` back to `faster_whisper` and re-run — the videos are
+already downloaded and the research is not lost.

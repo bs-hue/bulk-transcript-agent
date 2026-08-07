@@ -42,6 +42,8 @@ class UserResponse(BaseModel):
     full_name: str | None = None
     role: str
     is_active: bool
+    #: None means the account has signed up and is waiting to be let in.
+    approved_at: datetime | None = None
     created_at: datetime
     last_login_at: datetime | None = None
 
@@ -58,6 +60,18 @@ class UserCreateRequest(BaseModel):
     password: Annotated[str, Field(min_length=8, max_length=72)]
     full_name: str | None = None
     role: Literal["admin", "member"] = "member"
+
+
+class RegisterRequest(BaseModel):
+    """Public sign-up.
+
+    Note the absence of a role field. This endpoint is unauthenticated, so
+    accepting one would let anybody make themselves an administrator.
+    """
+
+    email: str
+    password: Annotated[str, Field(min_length=8, max_length=72)]
+    full_name: str | None = None
 
 
 class UserUpdateRequest(BaseModel):
@@ -186,6 +200,7 @@ class JobSummary(BaseModel):
     id: str
     video_id: str
     batch_id: str | None = None
+    submitted_by: str | None = None
     status: str
     stage: str
     progress: float
@@ -200,6 +215,7 @@ class JobSummary(BaseModel):
 class JobDetail(JobSummary):
     video: VideoSummary | None = None
     transcript_id: str | None = None
+    submitted_by_name: str | None = None
 
 
 class JobListResponse(Page):
@@ -254,6 +270,71 @@ class TranscriptListResponse(Page):
     items: list[TranscriptSummary]
 
 
+class RecentTranscript(TranscriptSummary):
+    video: VideoSummary | None = None
+
+
+# --- dashboard ---------------------------------------------------------------
+
+
+class DashboardResponse(BaseModel):
+    """Everything the landing page shows, in one request."""
+
+    in_progress: int
+    finished_today: int
+    needs_attention: int
+    total_research: int
+    active_jobs: list[JobDetail]
+    recent_transcripts: list[RecentTranscript]
+
+
+# --- settings ----------------------------------------------------------------
+
+
+class SettingDefinition(BaseModel):
+    """Describes a changeable setting, so the UI renders it without hardcoding."""
+
+    key: str
+    label: str
+    help: str
+    kind: Literal["int", "str"]
+    minimum: int | None = None
+    maximum: int | None = None
+    choices: list[str] | None = None
+    choice_labels: dict[str, str] | None = None
+    applies_to: str
+    #: What the number means, so the UI can show "2 hours" beside "7200".
+    unit: Literal["seconds", "bytes", "count"] | None = None
+
+
+class SettingsResponse(BaseModel):
+    values: dict[str, object]
+    definitions: list[SettingDefinition]
+    transcription_provider: str
+    cookies_configured: bool
+    worker_concurrency: int
+    environment: str
+
+
+class SettingsUpdateRequest(BaseModel):
+    values: dict[str, object] = Field(min_length=1)
+
+
+class SystemCheckResult(BaseModel):
+    name: str
+    ok: bool
+    warning_only: bool
+    detail: str
+    fix: str | None = None
+
+
+class SystemCheckResponse(BaseModel):
+    ok: bool
+    results: list[SystemCheckResult]
+    #: The same report the command line prints, for copying into a support message.
+    text: str
+
+
 # --- search ------------------------------------------------------------------
 
 
@@ -287,6 +368,9 @@ class BulkExportRequest(BaseModel):
     #: Export everything matching a search query instead of listing ids.
     query: str | None = None
     limit: Annotated[int, Field(ge=1, le=500)] = 200
+    #: One file holding every transcript, rather than a ZIP of separate files.
+    #: Subtitle formats ignore this — see ``Exporter.render_many``.
+    combine: bool = True
 
 
 # --- meta --------------------------------------------------------------------
@@ -303,6 +387,7 @@ class ExportFormatInfo(BaseModel):
     extension: str
     content_type: str
     requires_segments: bool
+    combinable: bool = False
 
 
 class LimitsInfo(BaseModel):
@@ -314,12 +399,17 @@ class LimitsInfo(BaseModel):
 class MetaResponse(BaseModel):
     app_name: str
     version: str
+    #: Which commit is actually running. "unknown" outside a built image.
+    commit: str = "unknown"
     platforms: list[PlatformInfo]
     export_formats: list[ExportFormatInfo]
     limits: LimitsInfo
     transcription_provider: str
     transcription_ready: bool
     transcription_error: str | None = None
+    #: closed | approval | open — lets the sign-in page decide whether to offer
+    #: a "create an account" link rather than hardcoding it.
+    registration_mode: str = "closed"
 
 
 class HealthResponse(BaseModel):

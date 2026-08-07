@@ -123,9 +123,32 @@ def test_unknown_format_is_rejected_with_the_supported_list() -> None:
     assert "txt" in exc.value.message
 
 
-def test_bulk_text_format_produces_a_zip() -> None:
+def test_bulk_text_format_produces_one_readable_file() -> None:
+    """A batch is usually one piece of research, so it defaults to one file."""
     documents = [_document("First video"), _document("Second video")]
     content, filename, content_type = export_many(documents, "txt")
+    assert filename.endswith(".txt")
+    assert content_type.startswith("text/plain")
+
+    text = content.decode("utf-8")
+    assert "CONTENTS" in text
+    # Each title appears twice: once in the contents list, once as its section.
+    for title in ("First video", "Second video"):
+        assert text.count(title) == 2
+
+
+def test_bulk_docx_is_one_document() -> None:
+    content, filename, _ = export_many([_document("A"), _document("B")], "docx")
+    assert filename.endswith(".docx")
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        body = archive.read("word/document.xml").decode("utf-8")
+    assert "Combined transcripts" in body
+    assert "A" in body and "B" in body
+
+
+def test_bulk_text_format_can_still_ask_for_separate_files() -> None:
+    documents = [_document("First video"), _document("Second video")]
+    content, filename, content_type = export_many(documents, "txt", combine=False)
     assert content_type == "application/zip"
     assert filename.endswith(".zip")
     with zipfile.ZipFile(io.BytesIO(content)) as archive:
@@ -134,9 +157,18 @@ def test_bulk_text_format_produces_a_zip() -> None:
 
 def test_bulk_zip_deduplicates_identical_titles() -> None:
     """Two videos with the same title must not overwrite each other."""
-    content, _, _ = export_many([_document("Same"), _document("Same")], "md")
+    content, _, _ = export_many([_document("Same"), _document("Same")], "md", combine=False)
     with zipfile.ZipFile(io.BytesIO(content)) as archive:
         assert len(archive.namelist()) == 2
+
+
+def test_subtitle_formats_stay_separate_even_when_combining() -> None:
+    """SRT timings all start at zero, so a concatenation would not play."""
+    content, filename, content_type = export_many(
+        [_document("A"), _document("B")], "srt", combine=True
+    )
+    assert content_type == "application/zip"
+    assert filename.endswith(".zip")
 
 
 def test_bulk_xlsx_is_one_workbook_not_a_zip_of_workbooks() -> None:

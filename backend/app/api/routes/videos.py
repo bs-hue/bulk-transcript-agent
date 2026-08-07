@@ -9,7 +9,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
-from app.api.deps import AppSettings, DbSession
+from app.api.deps import AppSettings, CurrentUser, DbSession
 from app.core.errors import AppError, NotFoundError
 from app.db.models import Job, Transcript, Video
 from app.schemas import (
@@ -25,6 +25,7 @@ from app.schemas import (
     VideoSummary,
 )
 from app.services.ingest import preview_url, submit_urls
+from app.services.settings_store import effective_settings
 
 router = APIRouter(prefix="/videos", tags=["videos"])
 
@@ -51,6 +52,9 @@ async def preview(
     This is step 3 of the workflow: the user sees title, thumbnail, duration and
     estimated size, plus any limit problems, before committing to a download.
     """
+    # Limits are administrator-changeable, so read the effective values rather
+    # than the ones captured at startup.
+    settings = await effective_settings(session, settings)
     _enforce_batch_size(payload.urls, settings)
     semaphore = asyncio.Semaphore(_PREVIEW_CONCURRENCY)
 
@@ -65,12 +69,20 @@ async def preview(
 
 @router.post("", response_model=SubmissionResponse, status_code=202)
 async def submit(
-    payload: URLListRequest, session: DbSession, settings: AppSettings
+    payload: URLListRequest,
+    session: DbSession,
+    settings: AppSettings,
+    user: CurrentUser,
 ) -> SubmissionResponse:
     """Queue one job per valid URL. Invalid URLs are reported, not fatal."""
+    settings = await effective_settings(session, settings)
     _enforce_batch_size(payload.urls, settings)
     result = await submit_urls(
-        session, payload.urls, language=payload.language, settings=settings
+        session,
+        payload.urls,
+        language=payload.language,
+        settings=settings,
+        submitted_by=user.id,
     )
     return SubmissionResponse(
         batch_id=result.batch_id,

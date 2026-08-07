@@ -44,6 +44,7 @@ def available_formats() -> list[dict[str, object]]:
             "extension": exporter.extension,
             "content_type": exporter.content_type,
             "requires_segments": exporter.requires_segments,
+            "combinable": exporter.combinable,
         }
         for exporter in _EXPORTERS.values()
     ]
@@ -75,19 +76,23 @@ def export_one(document: ExportDocument, format_name: str) -> tuple[bytes, str, 
 
 
 def export_many(
-    documents: list[ExportDocument], format_name: str
+    documents: list[ExportDocument], format_name: str, *, combine: bool = True
 ) -> tuple[bytes, str, str]:
     """Render several transcripts.
 
-    Formats that have a natural combined representation (XLSX, JSON) produce a
-    single file. Everything else produces a ZIP, with names de-duplicated so two
-    videos with the same title do not overwrite each other.
+    By default the formats people read — TXT, Markdown, DOCX — and the formats
+    people tabulate — XLSX, JSON — all produce a single file, because a batch of
+    reels is usually one piece of research rather than seven.
+
+    ``combine=False`` asks for a ZIP of individual files instead, and subtitle
+    formats produce one regardless. Names are de-duplicated so two videos with
+    the same title do not overwrite each other.
     """
     exporter = get_exporter(format_name)
     if not documents:
         raise ExportFormatError("No transcripts matched the export request.")
 
-    combined = exporter.render_many(documents)
+    combined = exporter.render_many(documents) if combine else None
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     if combined is not None:
         return combined, f"transcripts-{stamp}.{exporter.extension}", exporter.content_type

@@ -11,7 +11,7 @@ import { errorMessage } from "@/lib/auth";
 import { formatDate, formatDuration, formatTimecode, joinParts, stageLabel } from "@/lib/format";
 import type { VideoDetail } from "@/lib/types";
 
-export function VideoPage() {
+export function TranscriptPage() {
   const { videoId = "" } = useParams();
   const navigate = useNavigate();
 
@@ -56,7 +56,7 @@ export function VideoPage() {
     if (!confirm("Delete this video and its transcript? This cannot be undone.")) return;
     try {
       await api.deleteVideo(videoId);
-      navigate("/library");
+      navigate("/history");
     } catch (err) {
       setError(errorMessage(err, "Could not delete this video."));
     }
@@ -71,9 +71,9 @@ export function VideoPage() {
   return (
     <div className="space-y-6">
       <Button asChild variant="ghost" size="sm" className="-ml-3">
-        <Link to="/library">
+        <Link to="/history">
           <ArrowLeft />
-          Back to library
+          Back to history
         </Link>
       </Button>
 

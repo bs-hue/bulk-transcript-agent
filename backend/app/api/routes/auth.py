@@ -12,12 +12,13 @@ from app.db.models import User, UserRole
 from app.schemas import (
     LoginRequest,
     PasswordChangeRequest,
+    RegisterRequest,
     TokenResponse,
     UserCreateRequest,
     UserResponse,
     UserUpdateRequest,
 )
-from app.services.users import authenticate, create_user
+from app.services.users import approve, authenticate, create_user, register
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -33,6 +34,37 @@ async def login(
         expires_in=expires_in,
         user=UserResponse.model_validate(user),
     )
+
+
+@router.get("/registration")
+async def registration_mode(settings: AppSettings) -> dict[str, str]:
+    """Whether sign-up is offered, for the sign-in page.
+
+    Public by necessity: the page that needs it is the one you see before you
+    have a token. It reveals only what a "Create an account" link would.
+    """
+    return {"mode": settings.registration_mode}
+
+
+@router.post("/register", response_model=UserResponse, status_code=201)
+async def register_account(
+    payload: RegisterRequest, session: DbSession, settings: AppSettings
+) -> UserResponse:
+    """Public sign-up. Refused outright unless REGISTRATION_MODE allows it.
+
+    Returns the account rather than a token even when approval is not required,
+    so there is one sign-in path rather than two. The client posts to /login
+    next, and gets the same treatment as everybody else.
+    """
+    user = await register(
+        session,
+        email=payload.email,
+        password=payload.password,
+        full_name=payload.full_name,
+        settings=settings,
+    )
+    await session.commit()
+    return UserResponse.model_validate(user)
 
 
 @router.get("/me", response_model=UserResponse)
@@ -105,6 +137,20 @@ async def update_user(
         user.hashed_password = hash_password(payload.password)
 
     session.add(user)
+    await session.commit()
+    return UserResponse.model_validate(user)
+
+
+@router.post("/users/{user_id}/approve", response_model=UserResponse)
+async def approve_user(
+    user_id: str, session: DbSession, _admin: AdminUser
+) -> UserResponse:
+    """Let a waiting account in. Idempotent, so a double-click is harmless."""
+    user = await session.get(User, user_id)
+    if user is None:
+        raise NotFoundError(f"No user with id {user_id}.")
+
+    await approve(session, user)
     await session.commit()
     return UserResponse.model_validate(user)
 

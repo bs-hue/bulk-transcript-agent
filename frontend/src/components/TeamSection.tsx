@@ -18,7 +18,7 @@ import { errorMessage, useAuth } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import type { User } from "@/lib/types";
 
-export function UsersPage() {
+export function TeamSection() {
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,6 +50,15 @@ export function UsersPage() {
     }
   }
 
+  async function approve(user: User) {
+    try {
+      await api.approveUser(user.id);
+      await load();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
   async function remove(user: User) {
     if (!confirm(`Remove ${user.email}? Their transcripts stay in the library.`)) return;
     try {
@@ -61,10 +70,10 @@ export function UsersPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+    <Card>
+      <CardHeader className="flex-row items-start justify-between space-y-0">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Team</h1>
+          <CardTitle className="text-base">Team</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">
             Who can sign in to the research hub.
           </p>
@@ -73,8 +82,9 @@ export function UsersPage() {
           <UserPlus />
           {showForm ? "Cancel" : "Add person"}
         </Button>
-      </header>
+      </CardHeader>
 
+      <CardContent className="space-y-4">
       <ErrorNotice message={error} />
 
       {showForm ? (
@@ -91,7 +101,7 @@ export function UsersPage() {
       ) : users.length === 0 ? (
         <EmptyState title="No accounts" description="Add the first team member." />
       ) : (
-        <Card className="divide-y">
+        <div className="divide-y rounded-md border">
           {users.map((user) => (
             <div key={user.id} className="flex flex-wrap items-center gap-4 p-4">
               <div className="min-w-0 flex-1">
@@ -110,10 +120,21 @@ export function UsersPage() {
               <Badge variant={user.role === "admin" ? "default" : "secondary"}>
                 {user.role}
               </Badge>
+              {/* Waiting and deactivated are different states and read
+                  differently: one is a decision nobody has made yet, the other
+                  is a decision somebody made. */}
+              {user.approved_at === null ? (
+                <Badge variant="warning">waiting for approval</Badge>
+              ) : null}
               {user.is_active ? null : <Badge variant="warning">deactivated</Badge>}
 
               {user.id === currentUser?.id ? null : (
                 <div className="flex gap-2">
+                  {user.approved_at === null ? (
+                    <Button size="sm" onClick={() => approve(user)}>
+                      Approve
+                    </Button>
+                  ) : null}
                   <Button variant="outline" size="sm" onClick={() => toggleActive(user)}>
                     {user.is_active ? "Deactivate" : "Reactivate"}
                   </Button>
@@ -124,9 +145,10 @@ export function UsersPage() {
               )}
             </div>
           ))}
-        </Card>
+        </div>
       )}
-    </div>
+      </CardContent>
+    </Card>
   );
 }
 

@@ -79,7 +79,9 @@ async def bulk_export(
     if not documents:
         raise NotFoundError("None of the requested transcripts exist.")
 
-    content, filename, content_type = export_many(documents, payload.format)
+    content, filename, content_type = export_many(
+        documents, payload.format, combine=payload.combine
+    )
 
     ascii_fallback = filename.encode("ascii", "ignore").decode("ascii") or "export"
     return Response(

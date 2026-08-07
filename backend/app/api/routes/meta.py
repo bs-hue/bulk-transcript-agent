@@ -51,6 +51,7 @@ async def meta(settings: AppSettings) -> MetaResponse:
     return MetaResponse(
         app_name=settings.app_name,
         version=VERSION,
+        commit=settings.build_commit,
         platforms=supported_platforms(),
         export_formats=available_formats(),
         limits={
@@ -61,4 +62,5 @@ async def meta(settings: AppSettings) -> MetaResponse:
         transcription_provider=settings.transcription_provider,
         transcription_ready=transcription_ready,
         transcription_error=transcription_error,
+        registration_mode=settings.registration_mode,
     )

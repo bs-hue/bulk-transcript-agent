@@ -28,6 +28,7 @@ from app.services.limits import enforce_limits
 from app.services.media import MediaBackend, WorkDirectory, get_media_backend, new_work_directory
 from app.services.metadata import VideoMetadata, fetch_metadata
 from app.services.search import get_search_backend
+from app.services.settings_store import effective_settings
 from app.services.transcription import (
     TranscriptionProvider,
     TranscriptionResult,
@@ -61,6 +62,11 @@ class PipelineContext:
     source_url: str
     language: str | None
     work: WorkDirectory
+    #: The settings this job runs under: environment defaults with whatever an
+    #: administrator has since changed on the Settings screen applied on top.
+    #: Read once per job so a change takes effect on the next video rather than
+    #: on the next restart — and so one job cannot change under its own feet.
+    settings: Settings | None = None
     parsed: ParsedURL | None = None
     metadata: VideoMetadata | None = None
     video_path: Path | None = None
@@ -91,6 +97,16 @@ class Pipeline:
     @property
     def provider(self) -> TranscriptionProvider:
         return self._provider or get_transcription_provider(self.settings)
+
+    def provider_for(self, settings: Settings) -> TranscriptionProvider:
+        """The provider built from this job's live settings.
+
+        The model size, the spoken language and the expected vocabulary are all
+        changeable from the Settings screen, and all of them are read by the
+        provider — so it has to be built from the effective settings, not from
+        the ones this process happened to start with.
+        """
+        return self._provider or get_transcription_provider(settings)
 
     # --- progress ---------------------------------------------------------
 
@@ -125,7 +141,7 @@ class Pipeline:
     async def _stage_limits(self, ctx: PipelineContext) -> None:
         await self._set_stage(ctx.job_id, JobStage.CHECKING_LIMITS)
         assert ctx.metadata is not None
-        enforce_limits(ctx.metadata, self.settings)
+        enforce_limits(ctx.metadata, ctx.settings or self.settings)
 
     async def _stage_download(self, ctx: PipelineContext) -> None:
         await self._set_stage(ctx.job_id, JobStage.DOWNLOADING)
@@ -154,8 +170,11 @@ class Pipeline:
         await self._set_stage(ctx.job_id, JobStage.TRANSCRIBING)
         assert ctx.audio_path is not None
 
-        provider = self.provider
-        language = ctx.language or self.settings.transcription_language
+        settings = ctx.settings or self.settings
+        provider = self.provider_for(settings)
+        # A language chosen for this batch wins; otherwise the standing choice
+        # from the Settings screen, which is the one people actually maintain.
+        language = ctx.language or settings.transcription_language
         cap = provider.max_audio_bytes
         size = ctx.audio_path.stat().st_size
 
@@ -165,7 +184,9 @@ class Pipeline:
 
         # Too large for the provider: split, transcribe each part, and stitch the
         # timestamps back onto the original timeline.
-        chunk_seconds = max(60, int(cap * 0.9 / _BYTES_PER_AUDIO_SECOND))
+        # Floor of 10s, not 60: a hosted provider's per-request limit can be
+        # shorter than a minute, and a chunk larger than the cap is refused.
+        chunk_seconds = max(10, int(cap * 0.9 / _BYTES_PER_AUDIO_SECOND))
         chunks = await self.media.split_audio(ctx.audio_path, chunk_seconds)
         logger.info("Audio is %d bytes; transcribing in %d chunks", size, len(chunks))
 
@@ -256,6 +277,10 @@ class Pipeline:
                 logger.warning("Job %s has no video", job_id)
                 return
             ctx_seed = (job.video_id, video.canonical_url, video.source_url, job.language)
+            # Once, here, so every stage of this job sees one consistent set of
+            # values — including the model, language and vocabulary that decide
+            # what the transcript actually says.
+            live_settings = await effective_settings(session, self.settings)
 
         video_id, canonical_url, source_url, language = ctx_seed
         work = new_work_directory(job_id, self.settings)
@@ -266,6 +291,7 @@ class Pipeline:
             source_url=source_url,
             language=language,
             work=work,
+            settings=live_settings,
         )
 
         try:

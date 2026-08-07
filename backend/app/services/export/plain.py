@@ -28,6 +28,7 @@ class TxtExporter(Exporter):
     extension = "txt"
     content_type = "text/plain; charset=utf-8"
     display_name = "Plain text"
+    combinable = True
 
     def render(self, document: ExportDocument) -> bytes:
         header = _header_lines(document)
@@ -35,12 +36,44 @@ class TxtExporter(Exporter):
         content = "\n".join([*header, "=" * 60, "", body, ""])
         return content.encode("utf-8")
 
+    def render_many(self, documents: list[ExportDocument]) -> bytes:
+        # A researcher reading seven reels wants one script to scroll, not seven
+        # files to open in turn. The contents list keeps that scroll navigable.
+        parts = [
+            f"COMBINED TRANSCRIPTS — {len(documents)} videos",
+            "=" * 60,
+            "",
+            "CONTENTS",
+        ]
+        parts += [
+            f"{number:>3}. {doc.safe_title}"
+            for number, doc in enumerate(documents, start=1)
+        ]
+
+        for number, document in enumerate(documents, start=1):
+            body = (
+                "\n".join(textwrap.wrap(document.text, width=100))
+                or "(no speech detected)"
+            )
+            parts += [
+                "",
+                "#" * 60,
+                f"{number}. {document.safe_title}",
+                *_header_lines(document)[1:],
+                "-" * 60,
+                "",
+                body,
+            ]
+
+        return "\n".join([*parts, ""]).encode("utf-8")
+
 
 class MarkdownExporter(Exporter):
     format = "md"
     extension = "md"
     content_type = "text/markdown; charset=utf-8"
     display_name = "Markdown"
+    combinable = True
 
     def render(self, document: ExportDocument) -> bytes:
         parts = [f"# {document.safe_title}", ""]
@@ -67,12 +100,59 @@ class MarkdownExporter(Exporter):
 
         return "\n".join(parts).encode("utf-8")
 
+    def _section(self, number: int, document: ExportDocument) -> list[str]:
+        """One transcript, demoted a heading level to sit under the contents."""
+        meta = [
+            ("Creator", document.author),
+            ("Platform", document.platform),
+            ("Duration", format_duration(document.duration_seconds)),
+            ("Language", document.language),
+            ("Words", str(document.word_count)),
+            ("Source", f"[{document.source_url}]({document.source_url})"),
+        ]
+        return [
+            f"## {number}. {document.safe_title}",
+            "",
+            "| Field | Value |",
+            "| --- | --- |",
+            *[f"| {label} | {value} |" for label, value in meta if value],
+            "",
+            document.text or "_(no speech detected)_",
+            "",
+            "---",
+            "",
+        ]
+
+    def render_many(self, documents: list[ExportDocument]) -> bytes:
+        # Timed segments are deliberately dropped here. Seven segment tables in
+        # one document buries the thing the combined file exists to show — the
+        # scripts, read end to end. Export a single transcript for the detail.
+        parts = [
+            "# Combined transcripts",
+            "",
+            f"{len(documents)} videos.",
+            "",
+            "## Contents",
+            "",
+            *[
+                f"{number}. {doc.safe_title}"
+                for number, doc in enumerate(documents, start=1)
+            ],
+            "",
+            "---",
+            "",
+        ]
+        for number, document in enumerate(documents, start=1):
+            parts += self._section(number, document)
+        return "\n".join(parts).encode("utf-8")
+
 
 class JsonExporter(Exporter):
     format = "json"
     extension = "json"
     content_type = "application/json"
     display_name = "JSON"
+    combinable = True
 
     def _payload(self, document: ExportDocument) -> dict:
         return {

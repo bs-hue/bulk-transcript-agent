@@ -283,7 +283,7 @@ async def test_export_rejects_an_unknown_format(
     assert response.json()["code"] == "unsupported_export_format"
 
 
-async def test_bulk_export_by_ids_returns_a_zip(
+async def test_bulk_export_by_ids_returns_one_combined_file(
     client, session, settings, fake_media, patched_metadata
 ) -> None:
     first = await _seed_transcript(session, settings)
@@ -291,6 +291,21 @@ async def test_bulk_export_by_ids_returns_a_zip(
 
     response = await client.post(
         "/api/exports", json={"format": "txt", "transcript_ids": [first, second]}
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/plain")
+    assert "CONTENTS" in response.text
+
+
+async def test_bulk_export_can_ask_for_separate_files(
+    client, session, settings, fake_media, patched_metadata
+) -> None:
+    first = await _seed_transcript(session, settings)
+    second = await _seed_transcript(session, settings, SECOND_URL)
+
+    response = await client.post(
+        "/api/exports",
+        json={"format": "txt", "transcript_ids": [first, second], "combine": False},
     )
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/zip"

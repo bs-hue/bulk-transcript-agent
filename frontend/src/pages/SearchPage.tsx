@@ -124,7 +124,7 @@ export function SearchPage() {
                   <div className="min-w-0 flex-1 space-y-1">
                     <PlatformBadge platform={hit.platform} />
                     <Link
-                      to={`/library/${hit.video_id}`}
+                      to={`/history/${hit.video_id}`}
                       className="block truncate text-sm font-medium hover:text-primary"
                     >
                       {hit.title ?? "Untitled"}
