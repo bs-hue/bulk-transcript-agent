@@ -128,14 +128,23 @@ ports itself and ignores them.
 
 ---
 
-## 4. Storage — do this before you have anything to lose
+## 4. Storage — check, do not add
 
-The transcripts, the database and the downloaded speech model all live in one
-Docker volume, `api-data`, mounted at `/data`. **Without a persistent volume,
-every redeploy starts an empty library and re-downloads the model.**
+The transcripts, the database and the downloaded speech model all live under
+`/data`. A container's filesystem is discarded on every redeploy, so that path
+is mounted to a named volume — which `docker-compose.yml` already declares:
 
-Coolify: **Storages → Add** → volume name `api-data`, mount path `/data`,
-attached to the `api` service.
+```yaml
+api:
+  volumes:
+    - api-data:/data
+volumes:
+  api-data:
+```
+
+Coolify reads that and creates the volume itself. **Open Storages and confirm
+`api-data` is listed. Only add one if it is missing.** Two mounts competing for
+`/data` loses data more reliably than having none.
 
 The speech model is roughly 1.5 GB for `large-v3-turbo` and 3 GB for `large-v3`,
 on top of the transcripts. Allow 20 GB.
